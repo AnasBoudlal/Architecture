@@ -1,9 +1,10 @@
 # BILLING — Stripe Setup & Operations
 
 > Implementation: `server/infrastructure/billing.ts` (SDK-free client),
+> `server/infrastructure/repositories/SharedUserRepository.ts` (orgRepository & subscriptionRepository intentionally share billingRepository),
 > `server/domain/services/BillingService.ts` (sole subscription writer),
 > `server/api/routes/billingRoutes.ts` (checkout / portal / webhook).
-> UI: `src/features/billing/` (pricing page, settings page, global 403 handler).
+> UI: `src/features/billing/` (pricing page, centered settings page, global 403 handler).
 
 ## 1. Required env vars
 

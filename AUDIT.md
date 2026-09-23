@@ -1,14 +1,14 @@
 # AUDIT — Solid Starter SaaS Assessment
 
 **Date:** September 2026 · **Method:** Code audit (all layers) + automated test verification
-**Evidence (current):** `tsc --noEmit` clean · Vitest **16 files / 92 tests pass** · Docker image verified end-to-end (SPA at `/`, API, register in-container) · Stripe webhook verified live with locally-signed events (apply → duplicate → grace → 401 on tamper) ·
+**Evidence (current):** `tsc --noEmit` clean · Vitest **46 files / 274 tests pass** · Docker image verified end-to-end (SPA at `/`, API, register in-container) · Stripe webhook verified live with locally-signed events (apply → duplicate → grace → 401 on tamper) ·
 live server: `GET /api/health` 200, unauthenticated `/api/users` 401 ·
-SQLite live (WAL): 8 tables, migrations `001_init` and `002_billing` applied, atomic queue leases & zombie reaper active ·
+SQLite live (WAL): 8 tables, migrations applied, atomic queue leases & zombie reaper active ·
 secret scan clean · no sensitive files tracked in git.
 
 ## Verdict
 
-**This is an audit-hardened, production-ready SaaS template (9.5/10).** Hexagonal Ports & Adapters, strict tenant isolation with automated CI tripwire testing, dual-token security with automatic 401 refresh interceptors, real-time database-hydrated RBAC demotion checks, SDK-free Stripe integration with webhook ledger, and durable background jobs with zombie recovery are fully wired and tested.
+**This is an audit-hardened, production-ready SaaS template (9.5/10).** Hexagonal Ports & Adapters, strict tenant isolation with automated CI tripwire testing, dual-token security with automatic 401 refresh interceptors, real-time database-hydrated RBAC demotion checks, SDK-free Stripe integration with webhook ledger, durable background jobs with zombie recovery, Redis login rate limiting, and dev-only Swagger UI are fully wired and tested.
 
 ## Scores
 
@@ -20,9 +20,9 @@ secret scan clean · no sensitive files tracked in git.
 | Authorization & RBAC | 9.5/10 | Live DB-hydrated role checks in `authorizeAdmin` (zero privilege drift window); sole-admin and self-deactivation invariants |
 | Billing readiness | 9.0/10 | Direct REST Stripe integration (raw HMAC-SHA256 signature verification), idempotent webhook ledger, dunning grace period |
 | Background jobs & mail | 9.0/10 | Durable SQLite queue with atomic job leases, exponential backoff, dead-letter state, and automatic zombie job reaper |
-| Data & migrations | 9.0/10 | Idempotent SQLite migrations, portable schema, WAL mode; Postgres-ready port interfaces |
+| Data & migrations | 9.0/10 | Idempotent SQLite migrations, portable schema, WAL mode; Postgres-ready port interfaces (`PgUserRepository`, `PgBillingRepository`) |
 | Observability & safety | 9.0/10 | Bounded route metrics (DDoS-safe `[unmatched]` bucket), async non-blocking file audit logging, global error hooks |
-| Testing | 9.5/10 | 92 Vitest tests across 16 files covering unit, integration, crypto, tenancy tripwire, queue leasing, and router guards |
+| Testing | 9.5/10 | 274 Vitest tests across 46 files covering unit, integration, crypto, tenancy tripwire, queue leasing, router guards, passkeys, webhooks |
 | Repo hygiene | 10/10 | Zero tracked secrets, `.env` gitignored, build artifacts excluded, runtime data isolated |
 
 ## Verified Strengths & Hardened Protections
@@ -34,6 +34,11 @@ secret scan clean · no sensitive files tracked in git.
 5. **Durable Queue with Atomic Leases & Zombie Reaper:** State transitions to `running` are atomic (`WHERE id = ? AND status = 'queued'`). Crashed/orphaned worker jobs (>10 min) are automatically reclaimed.
 6. **Non-Blocking Audit Logging:** Asynchronous `fs.promises.appendFile` prevents disk I/O from blocking Express event loop cycles.
 7. **SDK-Free Stripe Seam:** Direct webhook HMAC signature verification, idempotent event ledger, and subscription-to-organization plan synchronization.
+8. **Redis-Backed Account Login Limiter:** 10 requests per 15 minutes per normalized email stored in Redis (`rl:login:`) with seamless in-memory Map fallback.
+9. **Reverse Proxy Hardening:** Boot diagnostic logs warning if `TRUST_PROXY=1` without proxy headers or if `IS_PROD` with `TRUST_PROXY=0`.
+10. **Configurable Password Hashing:** `BCRYPT_ROUNDS` validated 10–14 (default 12) for cost control.
+11. **Dev-Only Swagger Docs:** Swagger `/api/docs` strictly gated behind `!IS_PROD`.
+12. **API Sunset Deprecation:** Legacy `/api` shim returns `Sunset` and `Deprecation` headers configured by `LEGACY_API_SUNSET`.
 
 ## SaaS-Readiness Checklist
 

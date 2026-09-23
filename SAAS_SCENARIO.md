@@ -13,10 +13,10 @@ everything: tenancy, paid gating, background email, audit, metrics.
 
 ## Day 0 — Bootstrap (1 hour)
 
-1. Clone, `cp .env.example .env`, set `JWT_SECRET`, `APP_URL=https://invoiceflow.app`, `CORS_ORIGIN=https://invoiceflow.app`.
+1. Clone, `cp .env.example .env`, set `JWT_SECRET`, `APP_URL=https://invoiceflow.app`, `CORS_ORIGIN=https://invoiceflow.app`, `BCRYPT_ROUNDS=12`.
 2. `npm install && npm run dev`. Register `you@invoiceflow.app` — first user becomes instance **admin** AND gets a personal org + `free/trialing` subscription row automatically.
 3. Delete the demo you won't ship: the `MainApp` architecture tabs stay for marketing, but remove `CreateUserForm` usage later once invites are your flow. Keep `UserList` for the admin console.
-4. Confirm green: `npm test` (54 passing), `npm run lint`, `GET /api/health`, `GET /api/metrics` (admin cookie).
+4. Confirm green: `npm test`, `npm run lint`, `GET /api/health`, `GET /api/metrics` (admin cookie).
 
 ## Step 1 — Tenant-scoped `Invoice` entity (the core loop)
 
@@ -102,7 +102,7 @@ job type + handler — the queue already supports it.
 - **Audit trail** answers "who voided invoice INV-1042?": `data/audit.log` (`invoice.paid` with actor + org).
 - **Metrics** (`GET /api/metrics`, admin): watch `POST /api/invoices` counts/latency after launch; 5xx auto-reports via `reportError` → `ERROR_WEBHOOK_URL`.
 - **Incident drill**: accountant's laptop stolen → admin `PATCH /users/:id/status` (sessions die on next request via `requireActiveUser`) + user hits `PUT /profile/password` (all refresh sessions revoked, caller re-minted). Stolen refresh replayed later → reuse detected → whole chain revoked.
-- **Scale-up order**: `DATABASE_URL` + Postgres adapter (ports unchanged) → SMTP provider → Stripe webhook → `TRUST_PROXY` behind TLS → `npm start`.
+- **Scale-up order**: `DATABASE_URL` + Postgres adapter (ports unchanged) → Redis (`REDIS_URL` for distributed login rate limiting via `rl:login:`) → SMTP provider → Stripe webhook → `TRUST_PROXY` behind TLS → `npm start`.
 
 ## What you did NOT build (and why that's the point)
 

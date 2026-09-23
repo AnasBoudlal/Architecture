@@ -6,9 +6,9 @@
 
 ## 0. First actions
 
-1. `cp .env.example .env` — set `JWT_SECRET` (64+ chars), `APP_URL`, `CORS_ORIGIN`.
+1. `cp .env.example .env` — set `JWT_SECRET` (64+ chars), `APP_URL`, `CORS_ORIGIN`, `BCRYPT_ROUNDS` (12).
 2. `npm install && npm run dev` — boot runs migrations; first registered user = instance admin.
-3. Decide what to strip: `src/components/MainApp.tsx` demo tabs, `UserList`/`CreateUserForm` demo, `PostgresUserRepository` stub OR `FileUserRepository` legacy — delete, don't work around.
+3. Decide what to strip: `src/components/MainApp.tsx` demo tabs, `UserList`/`CreateUserForm` demo (note: legacy `FileUserRepository` has been retired; `PgUserRepository` and `PgBillingRepository` are the canonical Postgres ports).
 4. Run `npm test && npm run lint` — must stay green after every change.
 
 ## 1. Inviolable rules
@@ -18,7 +18,7 @@
 3. **Tenancy:** every tenant table has `org_id`; every query scopes by it; tenant comes from `req.tenant` (set by `resolveTenant`), NEVER from client input. Identity lookups (login) are global; listings are org-scoped.
 4. **Route chain order is the security model:** `authenticate -> requireActiveUser -> resolveTenant -> authorizeAdmin / requirePlan -> controller`. Never reorder, never skip `requireActiveUser` on a protected route.
 5. **Controllers validate (Zod `safeParse`), services decide, repositories persist.** No business rules in controllers; no HTTP in services; no secrets in logs/responses.
-6. **Secrets:** store hashes only (bcrypt passwords, SHA-256 tokens). Plaintext tokens exist in transit (cookie/email) and are returned server-side for enqueueing — never persisted, never logged.
+6. **Secrets:** store hashes only (bcrypt passwords via `BCRYPT_ROUNDS` 10–14, default 12; SHA-256 tokens). Plaintext tokens exist in transit (cookie/email) and are returned server-side for enqueueing — never persisted, never logged.
 7. **Side effects off the request path:** emails/receipts/webhooks go through `jobQueue.enqueue()`; controllers return immediately.
 8. **Errors:** throw `ValidationException` (Zod) / `BusinessException` (400) / `NotFoundException` (404) and `next(err)`; unexpected errors funnel to `errorHandler` (5xx + `reportError`). Auth failures answer 401/403 directly in middleware.
 
@@ -39,8 +39,10 @@
 - **IDs:** `crypto.randomUUID()`; timestamps ISO-8601 TEXT; money as integer minor units (never float).
 - **Single-use tokens:** `tokenStore.createAuthToken` / `consumeAuthToken` (atomic); TTLs: verify 24h, reset 1h, invite 7d.
 - **Sessions:** `authService.issueSession()` mints pairs; credential change must `revokeAllForUser()`; logout revokes presented refresh.
+- **Throttles:** per-account login limiter (10/15m per normalized email) via Redis (`rl:login:`) with Map fallback.
 - **Billing:** one `subscriptions` row per org exists from birth; gate with `requirePlan(...)`; only a provider webhook may write plans (`updatePlan`).
-- **Audit** security events (`audit('invoice.paid', userId, {...})`); **log** with `logger.forRequest(req)`; check `GET /api/metrics` (admin) after load changes.
+- **Audit & Metrics:** audit security events (`audit('invoice.paid', userId, {...})`); **log** with `logger.forRequest(req)`; check `GET /api/metrics` (admin, per-process counters).
+- **Repositories:** `orgRepository` and `subscriptionRepository` intentionally share `billingRepository` in `SharedUserRepository.ts`.
 - **Cookies:** httpOnly + `secure` (prod) + `sameSite: lax`; keep set/clear flags mirrored.
 
 ## 4. Common mistakes (do not)

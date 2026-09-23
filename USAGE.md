@@ -29,6 +29,10 @@ Required variables:
 - `DB_PATH`: SQLite file path (default: `./data/app.db`)
 - `APP_URL`: Public base URL for email links (verify / reset / invite)
 - `ACCESS_TOKEN_TTL` / `REFRESH_TOKEN_TTL_DAYS`: Session lifetimes (defaults: `15m` / `30`)
+- `BCRYPT_ROUNDS`: Bcrypt password hashing cost factor (default: `12`, validated range `10`–`14`)
+- `TRUST_PROXY`: Reverse proxy trust setting (`0` or `1`, logs warnings if unconfigured in production)
+- `LEGACY_API_SUNSET`: ISO-8601 date string for legacy `/api` deprecation (default: `2026-12-31`)
+- `REDIS_URL`: Redis connection URL for distributed rate limiting (`rl:login:`) and caching
 - `LOG_LEVEL`, `ERROR_WEBHOOK_URL`: Observability knobs
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`: Billing (both unset = checkout/portal answer 501, webhook 503)
 - `STRIPE_PRICE_PRO`, `STRIPE_PRICE_ENTERPRISE`: Price ids mapping Stripe prices to plans
@@ -44,13 +48,13 @@ When adding new features, follow the established Clean Architecture layers (as d
 *   Implement application services that orchestrate the business logic.
 
 ### 2. Infrastructure Layer (`/server/infrastructure`)
-*   Implement the repository interfaces using your chosen database (e.g., `PostgresProductRepository`).
-*   Register these implementations in `sharedRepository.ts`.
+*   Implement the repository interfaces using your chosen database (e.g., `PgProductRepository`).
+*   Register these implementations in `SharedUserRepository.ts` (note: `orgRepository` and `subscriptionRepository` share `billingRepository` intentionally).
 
 ### 3. API Layer (`/server/api`)
 *   Create Express controllers to handle incoming HTTP requests.
 *   Use Zod DTOs for input validation.
-*   Define routes and connect them to your controllers.
+*   Define routes under `/api/v1/` and connect them to your controllers.
 
 ### 4. Frontend (`/src/features`)
 *   Create a new folder for your feature (e.g., `/src/features/products`).
@@ -63,13 +67,14 @@ The backend provides a RESTful API documented with Swagger/OpenAPI.
 
 ### Accessing Swagger UI
 Navigate to `/api/docs` (e.g., `http://localhost:40001/api/docs`).
+*Note: Swagger UI is development-only and is disabled in production via `!IS_PROD` in `server/app.ts`.*
 
 ### Available Endpoints
-The template includes the following endpoints out of the box:
+The template includes the following endpoints out of the box (served at `/api/v1` and with sunset deprecation headers at `/api`):
 
 **Auth (sessions: 15-min access JWT + rotating refresh cookie):**
 - `POST /api/auth/register`: Register a new user (first user becomes admin; bootstraps personal org + free subscription; enqueues verify email)
-- `POST /api/auth/login`: Login, sets session cookies (lockout + per-account throttling)
+- `POST /api/auth/login`: Login, sets session cookies (lockout + per-account 10/15m throttle on normalized email via Redis `rl:login:` with in-memory Map fallback)
 - `POST /api/auth/refresh`: Rotate the session pair (reuse = theft → chain revoked)
 - `POST /api/auth/logout`: Revoke refresh session, clear cookies
 - `GET /api/auth/me`: Get current user, liveness-checked (requires auth)
@@ -94,7 +99,7 @@ The template includes the following endpoints out of the box:
 - `POST /api/billing/checkout`: Create Stripe Checkout session for pro/enterprise (501 when unconfigured)
 - `POST /api/billing/portal`: Stripe customer portal link
 - `POST /api/billing/webhook`: Stripe events (HMAC-verified, idempotent; needs raw body + `STRIPE_WEBHOOK_SECRET`)
-- `GET /api/metrics`: Request metrics (admin-only)
+- `GET /api/metrics`: Request metrics (admin-only, per-process counters; use Prometheus/StatsD for multi-instance deployments)
 - `GET /api/health`: Returns the server status and timestamp.
 
 As you add new routes to your API layer, update the Swagger configuration to automatically generate documentation for them.

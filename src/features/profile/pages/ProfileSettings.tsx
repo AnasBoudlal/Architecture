@@ -157,7 +157,7 @@ export function ProfileSettings() {
   }
 
   return (
-    <div className="max-w-md mx-auto">
+    <div className="w-full max-w-lg mx-auto bg-white p-6 sm:p-8 rounded-2xl border border-gray-200 shadow-sm animate-in fade-in duration-300">
       <h2 className="text-xl font-semibold text-black mb-6">Settings</h2>
 
       <div className="flex gap-2 mb-6 p-1 bg-gray-100 rounded-lg">

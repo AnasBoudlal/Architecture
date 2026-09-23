@@ -166,7 +166,7 @@ function ProfileRoute() {
   return (
     <div className="min-h-screen bg-gray-50 font-sans text-gray-900 flex flex-col">
       <Header />
-      <main className="flex-grow w-full pt-[88px] md:pt-[96px] pb-24 md:pb-8 px-4">
+      <main className="flex-grow w-full flex flex-col items-center justify-center pt-[88px] md:pt-[96px] pb-24 md:pb-8 px-4">
         <ProfileSettings />
       </main>
       <Footer />

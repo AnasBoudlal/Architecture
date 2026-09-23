@@ -313,3 +313,50 @@ SDK-free client (`fetch` + HMAC, `server/infrastructure/billing.ts`), domain `Bi
 
 ## 3. Docs caught up
 ARCHITECTURE (billing routes, prod image, current test map), USAGE (endpoints, Stripe env), KICKOFF checklist, README stats, AUDIT counts.
+
+---
+
+# Review Cycle: Production Hardening, Redis Limiter & Cleanups (September 2026)
+
+## 1. Redis Login Account Limiter & Reset Hook
+`server/api/middleware/loginAccountLimiter.ts`:
+- Ported from an in-memory Map to Redis via `getRedisClient()` with key prefix `rl:login:`.
+- Enforces 10 requests per 15 minutes per normalized email.
+- Graceful in-memory Map fallback when `REDIS_URL` is unset (single-instance zero-setup).
+- Added `_reset` hook for deterministic test resets.
+
+## 2. Server Proxy Boot Hardening & Diagnostics
+`server/app.ts`, `server/config/index.ts`:
+- Boot diagnostic outputs: `[config] trust proxy=X redis=Y`.
+- Emits loud warnings at boot if `TRUST_PROXY=1` without proxy headers or if `IS_PROD` with `TRUST_PROXY=0`.
+- Preserves `xForwardedForHeader: false` on ip limiter to prevent spoofing.
+
+## 3. Bcrypt Rounds Configuration
+`server/infrastructure/security/BcryptPasswordHasher.ts`, `server/config/index.ts`:
+- Constructor default changed to `Number(process.env.BCRYPT_ROUNDS || 12)`.
+- Validates rounds between 10 and 14 to prevent denial of service and weak hashing.
+- Documented in `.env.example` and all usage guides.
+
+## 4. Legacy API Sunset Shim
+`server/app.ts`:
+- Added `LEGACY_API_SUNSET` (default: `2026-12-31`) config in `server/config/index.ts`.
+- Legacy `/api` requests return HTTP standard `Sunset`, `Deprecation`, and `Warning` headers, while `/api/v1` routes return none.
+
+## 5. Repository Cleanups & Disambiguation
+`server/infrastructure/repositories/`:
+- `FileUserRepository.ts` deleted (unused legacy store).
+- `PostgresUserRepository.ts` and `PostgresBillingRepository.ts` documented as backward-compatibility re-export shims for `Pg*`.
+- `SharedUserRepository.ts`: Clarified that `orgRepository` and `subscriptionRepository` share `billingRepository` intentionally (both are org-scoped lookups in `SqliteBillingRepository` / `PgBillingRepository`).
+
+## 6. Swagger UI Dev-Only Isolation
+`server/app.ts`:
+- Swagger UI (`/api/docs` and `/api/v1/docs`) is strictly gated behind `if (!IS_PROD)`.
+- Documented consistently across README, USAGE, and in-app developer guide.
+
+## 7. UI Settings Centering
+`src/features/profile/pages/ProfileSettings.tsx`, `src/router.tsx`:
+- Settings view is centered both horizontally and vertically on the page in a card container.
+
+## 8. Test Suite Status
+- **46 test suites passing (274 tests passed, 1 skipped)**
+- `npm run lint` clean, `npx tsc --noEmit` clean.

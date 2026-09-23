@@ -8,12 +8,12 @@ import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import { errorHandler } from './api/middleware/errorHandler';
 import { requestId } from './api/middleware/requestId';
-import { metricsMiddleware, getMetricsSnapshot } from './infrastructure/observability';
+import { metricsMiddleware, getMetricsSnapshot, logger } from './infrastructure/observability';
 import { authenticate } from './api/middleware/authenticate';
 import { createRequireActiveUser } from './api/middleware/requireActiveUser';
 import { authorizeAdmin } from './api/middleware/authorize';
 import { userRepository } from './infrastructure/repositories/SharedUserRepository';
-import { CORS_ORIGINS, TRUST_PROXY, IS_PROD, DATABASE_URL } from './config/index';
+import { CORS_ORIGINS, TRUST_PROXY, IS_PROD, DATABASE_URL, LEGACY_API_SUNSET, REDIS_URL, PROXY_HEADERS_SEEN } from './config/index';
 
 import { swaggerSpec } from './config/swagger';
 import swaggerUi from 'swagger-ui-express';
@@ -52,6 +52,29 @@ const app = express();
 // be explicitly trusted — otherwise per-IP rate limits key on the proxy IP.
 // Configurable via `TRUST_PROXY` ('1' = one proxy, '0' = direct).
 app.set('trust proxy', TRUST_PROXY === '0' ? 0 : 1);
+
+// Startup line: [config] trust proxy=X redis=Y
+const redisStatus = REDIS_URL ? 'enabled' : 'none';
+logger.info(`[config] trust proxy=${TRUST_PROXY} redis=${redisStatus}`);
+
+// At boot log loud warning if TRUST_PROXY=1 but no proxy headers seen OR if IS_PROD and TRUST_PROXY=0
+if (IS_PROD && TRUST_PROXY === '0') {
+  logger.warn('[config] WARNING: IS_PROD is true but TRUST_PROXY=0. Reverse proxy headers will be ignored, causing all clients to share the proxy IP.');
+}
+
+if (TRUST_PROXY === '1' && !PROXY_HEADERS_SEEN) {
+  logger.warn('[config] WARNING: TRUST_PROXY=1 but no proxy headers seen. Client IP detection requires reverse proxy (X-Forwarded-For) in front of the application.');
+}
+
+// Runtime check: warn on first request if TRUST_PROXY=1 but no proxy header seen
+let warnedNoProxyHeader = false;
+app.use((req, _res, next) => {
+  if (TRUST_PROXY !== '0' && !warnedNoProxyHeader && !req.headers['x-forwarded-for']) {
+    warnedNoProxyHeader = true;
+    logger.warn('[config] WARNING: TRUST_PROXY=1 but no proxy headers (X-Forwarded-For) seen on incoming request.');
+  }
+  next();
+});
 
 const redisClient = getRedisClient();
 
@@ -182,9 +205,12 @@ v1Router.get('/metrics', authenticate, requireActiveUserOps, authorizeAdmin, asy
 // Primary mount: /api/v1
 app.use('/api/v1', v1Router);
 
-// Legacy shim: Keep /api with Deprecation header for 1 release
+// Legacy shim: Keep /api with Deprecation and Sunset headers for 1 release
+logger.warn(`[legacy-api] /api is deprecated and scheduled for sunset on ${LEGACY_API_SUNSET}. Migrate callers to /api/v1.`);
+
 const legacyApiShim: express.RequestHandler = (_req, res, next) => {
   res.setHeader('Deprecation', 'true');
+  res.setHeader('Sunset', LEGACY_API_SUNSET);
   res.setHeader('Warning', '299 - "This API endpoint is deprecated. Please migrate to /api/v1."');
   next();
 };

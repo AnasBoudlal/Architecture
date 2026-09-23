@@ -46,10 +46,12 @@ not structure.
 | 5 | Generic toasts | `lib/errors.ts apiErrorMessage()` in every catch — backend reasons reach user/support |
 | 6 | No focus/scroll management | `RouteChrome`: per-route `document.title` + scroll reset on navigation |
 | 7 | Unversioned /api baseURL & rigid array responses | `src/lib/axios.ts` updated to `baseURL: '/api/v1'`, feature APIs unwrap both `{ data, pagination }` and legacy arrays |
+| 8 | Settings page off-center | Centered card container with `w-full max-w-lg mx-auto bg-white p-6 sm:p-8 rounded-2xl border` and `flex flex-col items-center justify-center` in `ProfileRoute` |
+| 9 | Async state update warnings in tests | `src/App.test.tsx`: wrapped `AuthProvider` bootstrap in `await act()` for 100% warning-free green tests |
 
 **API Hardening (v1):**
 - Client requests now hit `/api/v1` by default via axios baseURL.
-- Legacy `/api` receives standard deprecation headers (`Deprecation: true`, `Warning: 299`).
+- Legacy `/api` receives standard deprecation headers (`Deprecation: true`, `Warning: 299`, `Sunset`).
 - Feature clients (`userApi`, `apiKeysApi`) safely support cursor pagination.
 
 **Watch items (non-blocking):** dialog screen-reader behavior still unverified; E2E suite absent; bundle main chunk still ~789KB (react-router added — further manualChunks possible).

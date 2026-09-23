@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { app } from "./server/app";
-import { PORT, IS_PROD, DATABASE_URL, REDIS_URL } from "./server/config/index";
+import { PORT, IS_PROD, DATABASE_URL, REDIS_URL, LEGACY_API_SUNSET } from "./server/config/index";
 import { migrate } from "./server/infrastructure/db/migrate";
 import { migratePg } from "./server/infrastructure/db/migratePg";
 import { closePgPool } from "./server/infrastructure/pg";
@@ -23,6 +23,8 @@ async function startServer() {
   } else {
     migrate();
   }
+
+  logger.warn(`[boot] legacy /api is scheduled for sunset on ${LEGACY_API_SUNSET}. Migrate callers to /api/v1.`);
 
   // Background worker (emails, receipts). Skipped under test so suites exit
   // cleanly; the timer is `unref`'d so it never holds the process open alone.

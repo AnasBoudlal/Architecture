@@ -20,6 +20,7 @@ if (IS_PROD && !process.env.JWT_SECRET) {
 // `vitest.config.ts` (`test.env.JWT_SECRET`).
 export const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-key-12345678901234567890';
 export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '30d';
+export const BCRYPT_ROUNDS = Number(process.env.BCRYPT_ROUNDS || 12);
 
 // SESSION LIFECYCLE (SaaS auth): short-lived access JWT + long-lived opaque
 // refresh token (rotated server-side, revocable). A stolen access token is
@@ -41,6 +42,9 @@ export const REFRESH_COOKIE_MAX_AGE_MS = REFRESH_TOKEN_TTL_DAYS * 86_400_000;
 
 // Public base URL used to build email links (verify / reset / invite).
 export const APP_URL = process.env.APP_URL || 'http://localhost:40001';
+
+// Sunset date for legacy /api shim (RFC 8594 Sunset date format / ISO date).
+export const LEGACY_API_SUNSET = process.env.LEGACY_API_SUNSET?.trim() || '2026-12-31';
 
 // Observability knobs. `ERROR_WEBHOOK_URL` (Slack/PagerDuty/ingest endpoint)
 // receives fire-and-forget 5xx reports; unset = log only.
@@ -72,6 +76,8 @@ export const CORS_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:4000')
 // derived behind a reverse proxy. Keep it configurable: '1' for a single
 // proxy (most PaaS), '0' for direct exposure.
 export const TRUST_PROXY = process.env.TRUST_PROXY ?? '1';
+export const PROXY_HEADERS = process.env.PROXY_HEADERS || process.env.X_FORWARDED_FOR || '';
+export const PROXY_HEADERS_SEEN = Boolean(PROXY_HEADERS);
 export const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 40001;
 
 // Database URL (Postgres connection string).
@@ -135,6 +141,8 @@ export default {
   STRIPE_PRICE_ENTERPRISE,
   CORS_ORIGINS,
   TRUST_PROXY,
+  PROXY_HEADERS,
+  PROXY_HEADERS_SEEN,
   PORT,
   IS_PROD,
   DATABASE_URL,
@@ -155,4 +163,6 @@ export default {
   RP_NAME,
   RP_ID,
   RP_ORIGIN,
+  LEGACY_API_SUNSET,
+  BCRYPT_ROUNDS,
 };

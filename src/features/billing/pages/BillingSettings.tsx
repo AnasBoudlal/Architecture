@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { billingApi } from '../api/billingApi';
+import { Header } from '@/components/Header';
+import { Footer } from '@/components/Footer';
 import { toast } from 'sonner';
 import {
   Loader2,
@@ -99,8 +101,10 @@ export function BillingSettings({ onNavigateToPricing, onBack }: BillingSettings
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/60 py-10 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl mx-auto space-y-8">
+    <div className="min-h-screen bg-slate-50/60 flex flex-col font-sans text-gray-900">
+      <Header />
+      <div className="flex-1 w-full pt-28 pb-10 px-4 sm:px-6 lg:px-8 flex flex-col items-center">
+        <div className="max-w-4xl w-full mx-auto space-y-8">
         {/* Navigation & Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -426,6 +430,8 @@ export function BillingSettings({ onNavigateToPricing, onBack }: BillingSettings
           </div>
         )}
       </div>
+      </div>
+      <Footer />
     </div>
   );
 }

@@ -70,7 +70,7 @@ export const billingRepository = isPostgresActive
   ? new PgBillingRepository()
   : new SqliteBillingRepository();
 
-// Org + subscription share one class (both are tiny org-scoped lookups).
+// Org and subscription share billingRepository intentionally (both are tiny org-scoped lookups implemented in SqliteBillingRepository / PgBillingRepository).
 export const orgRepository = billingRepository;
 export const subscriptionRepository = billingRepository;
 

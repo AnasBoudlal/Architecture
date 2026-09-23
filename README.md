@@ -1,6 +1,6 @@
-# Clean Architecture Starter
+# Nexora — Clean Architecture Starter
 
-A clean, full-stack setup with React and Node. Built with Clean Architecture and DDD principles for apps that need to scale.
+Nexora is a clean, full-stack SaaS starter with React and Node. Built with Clean Architecture and DDD principles for apps that need to scale.
 
 ## What's inside
 
@@ -43,19 +43,22 @@ This template was built specifically to answer the need for a strict, production
 - **JWT**: Secret is required in production (fail-closed at boot)
 - **Sessions**: 15-min access token + rotating refresh tokens; reuse triggers chain revocation
 - **Verify/Reset/Invite**: Single-use hashed email tokens; enumeration-safe responses
+- **Password Hashing**: `BCRYPT_ROUNDS` configurable (default: 12, validated range 10–14)
+- **Rate Limiting**: 100 req/15m per IP + account login throttle (10 req/15m per normalized email) via Redis (`rl:login:`) with in-memory Map fallback
+- **Proxy Hardening**: Express `trust proxy` diagnostic at boot warning if unconfigured in production (`[config] trust proxy=X redis=Y`)
+- **API Versioning & Sunset**: Default `/api/v1`, legacy `/api` shim sunset headers (`Sunset`, `Deprecation`, `Warning`) governed by `LEGACY_API_SUNSET`
 - **CORS**: Configurable allowlist via `CORS_ORIGIN` environment variable
 - **CSP**: Content Security Policy enabled in production
-- **Rate Limiting**: 100 requests per 15 minutes per IP
 - **Helmet**: Security headers middleware
 - **Role Protection**: Admin-only middleware protects sensitive endpoints
 
 ## API Documentation
 
-Swagger UI is available at `/api/docs`.
+Swagger UI is available at `/api/docs` (dev-only; disabled in production via `!IS_PROD` in `server/app.ts`).
 
 ## Database
 
-SQLite via `better-sqlite3` (`data/app.db`), with idempotent SQL migrations in `server/infrastructure/db/migrations/` that run at boot. Swap in Postgres by implementing the domain ports (see `PostgresUserRepository` stub) — no service changes needed.
+SQLite via `better-sqlite3` (`data/app.db`), with idempotent SQL migrations in `server/infrastructure/db/migrations/` that run at boot. Swap in Postgres by implementing the domain ports (see `PgUserRepository` and `PgBillingRepository`) — no service changes needed.
 
 ## Running Locally
 
@@ -96,7 +99,7 @@ To run this project on your local machine:
 
 2.  **Access the App**:
     *   Frontend: `http://localhost:40001`
-    *   API Docs: `http://localhost:40001/api/docs`
+    *   API Docs: `http://localhost:40001/api/docs` (development only)
 
 ### Building for Production
 
@@ -122,7 +125,7 @@ npm run test:coverage
 
 ## Project Stats
 
-- **92 tests passing** (services, middleware, tripwire, adapters, billing, router, forms, queue)
+- **274 tests passing across 46 test suites** (services, middleware, tripwire, adapters, billing, router, forms, queue, passkeys, webhooks)
 - **Strict TypeScript** with full type safety
 - **Lint passing** with no errors
 - **New here?** AI agents: read [SAAS_KICKOFF.md](./SAAS_KICKOFF.md) first. Humans: [SAAS_SCENARIO.md](./SAAS_SCENARIO.md) walks a full SaaS build on this base.

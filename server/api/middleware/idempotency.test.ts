@@ -5,6 +5,7 @@ import { app } from '../../app';
 import { migrate } from '../../infrastructure/db/migrate';
 import { db } from '../../infrastructure/database';
 import { idempotency } from './idempotency';
+import { LEGACY_API_SUNSET } from '../../config/index';
 
 import { AuthService } from '../../domain/services/AuthService';
 import {
@@ -112,19 +113,32 @@ describe('API Hardening: Idempotency & v1 Routing & Pagination', () => {
   });
 
   describe('/api/v1 routing and legacy /api deprecation shim', () => {
-    it('GET /api/v1/health returns 200 without Deprecation header', async () => {
+    it('GET /api/v1/health returns 200 without Deprecation or Sunset headers', async () => {
       const res = await request(app).get('/api/v1/health');
       expect(res.status).toBe(200);
       expect(res.body.status).toBe('ok');
       expect(res.headers['deprecation']).toBeUndefined();
+      expect(res.headers['sunset']).toBeUndefined();
     });
 
-    it('GET /api/health returns 200 WITH Deprecation and Warning headers', async () => {
+    it('GET /api/health returns 200 WITH Deprecation, Sunset, and Warning headers', async () => {
       const res = await request(app).get('/api/health');
       expect(res.status).toBe(200);
       expect(res.body.status).toBe('ok');
       expect(res.headers['deprecation']).toBe('true');
+      expect(res.headers['sunset']).toBe(LEGACY_API_SUNSET);
       expect(res.headers['warning']).toContain('299');
+    });
+
+    it('asserts /api has Deprecation + Sunset, /api/v1 has none', async () => {
+      const v1Res = await request(app).get('/api/v1/health');
+      expect(v1Res.headers['deprecation']).toBeUndefined();
+      expect(v1Res.headers['sunset']).toBeUndefined();
+
+      const legacyRes = await request(app).get('/api/health');
+      expect(legacyRes.headers['deprecation']).toBe('true');
+      expect(legacyRes.headers['sunset']).toBe(LEGACY_API_SUNSET);
+      expect(legacyRes.headers['warning']).toContain('299 - "This API endpoint is deprecated. Please migrate to /api/v1."');
     });
 
     it('GET /api/v1/health/live returns 200 alive', async () => {
@@ -203,6 +217,7 @@ describe('API Hardening: Idempotency & v1 Routing & Pagination', () => {
       expect(res.status).toBe(200);
       expect(Array.isArray(res.body)).toBe(true);
       expect(res.headers['deprecation']).toBe('true');
+      expect(res.headers['sunset']).toBe(LEGACY_API_SUNSET);
       expect(res.headers['warning']).toContain('299');
     });
 
@@ -214,6 +229,7 @@ describe('API Hardening: Idempotency & v1 Routing & Pagination', () => {
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty('data');
       expect(res.body).toHaveProperty('pagination');
+      expect(res.headers['sunset']).toBeUndefined();
     });
 
     it('GET /api/api-keys legacy returns plain array with deprecation header', async () => {
@@ -224,6 +240,7 @@ describe('API Hardening: Idempotency & v1 Routing & Pagination', () => {
       expect(res.status).toBe(200);
       expect(Array.isArray(res.body)).toBe(true);
       expect(res.headers['deprecation']).toBe('true');
+      expect(res.headers['sunset']).toBe(LEGACY_API_SUNSET);
     });
 
     it('GET /api/v1/admin/audit-logs supports limit and cursor pagination', async () => {

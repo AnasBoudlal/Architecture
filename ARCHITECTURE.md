@@ -1,10 +1,10 @@
 # Architecture Document
 
-**Project:** Clean Architecture SaaS Starter
+**Project:** Nexora Clean Architecture SaaS Starter
 **Tech Stack:** React 19, Express 4, TypeScript, Vite, Tailwind CSS v4, Shadcn UI, TanStack Query, Zod, SQLite (better-sqlite3), Vitest
 **Architecture Pattern:** Clean Architecture + Hexagonal (Ports and Adapters), shared-schema multi-tenancy
 
-> Last verified: 92 tests passing (16 files), `npm run lint` clean. If code and this doc disagree, the code wins — then fix the doc.
+> Last verified: 274 tests passing (46 files), `npm run lint` clean. If code and this doc disagree, the code wins — then fix the doc.
 
 ---
 
@@ -33,7 +33,7 @@ project-root/
 │       ├── db/migrate.ts            # Idempotent runner + legacy users.json import
 │       ├── db/migrations/           # 001_init.sql (portable SQL, never edit applied files)
 │       ├── repositories/            # Sqlite* adapters, SharedUserRepository (singletons),
-│       │                            # InMemory* (tests), File* (deprecated)
+│       │                            # InMemory* (tests), Pg* adapters (Postgres)
 │       ├── mailer.ts                # Mailer port + LogMailer (data/outbox/)
 │       ├── queue.ts                 # SQLite job queue + worker (email.send, backoff, dead-letter)
 │       └── observability.ts         # JSON logger, metrics, error-report hook
@@ -105,8 +105,8 @@ project-root/
 ## Request Lifecycle (middleware order in `app.ts`)
 
 ```
-trust proxy -> rate limit (/api) -> json/cookies -> requestId -> metrics
-  -> cors -> helmet -> morgan -> swagger (dev) -> routes -> errorHandler
+trust proxy (validated at boot) -> rate limit (/api) -> json/cookies -> requestId -> metrics
+  -> cors -> helmet -> morgan -> swagger (dev only) -> legacy API sunset shim -> routes -> errorHandler
 Route chain: authenticate (401) -> requireActiveUser (401/403)
   -> resolveTenant -> authorizeAdmin (403) / requirePlan (403+upgrade_required)
   -> controller -> service -> port -> adapter
@@ -140,18 +140,18 @@ Route chain: authenticate (401) -> requireActiveUser (401/403)
 `GET /` read · `PUT /` update name/email · `PUT /password` change (revokes others, re-mints caller) · `DELETE /` delete own account.
 
 ### Billing / Ops
-`GET /api/billing/subscription` (tenant's row incl. `access`, `graceUntil`, `hasPaymentMethod`) · `POST /api/billing/checkout` (Stripe Checkout Session, 501 when unconfigured) · `POST /api/billing/portal` (customer portal) · `POST /api/billing/webhook` (raw-body HMAC, idempotent ledger, handles checkout/sync/cancel/payment_failed/succeeded) · `GET /api/metrics` (admin-only counters) · `GET /api/health` (open).
+`GET /api/billing/subscription` (tenant's row incl. `access`, `graceUntil`, `hasPaymentMethod`) · `POST /api/billing/checkout` (Stripe Checkout Session, 501 when unconfigured) · `POST /api/billing/portal` (customer portal) · `POST /api/billing/webhook` (raw-body HMAC, idempotent ledger, handles checkout/sync/cancel/payment_failed/succeeded) · `GET /api/metrics` (admin-only counters; per-process stats, requires Prometheus/StatsD for multi-instance) · `GET /api/health` (open).
 
 ## Data & Background Flows
 
 - **Migrations** run at boot before listen (`migrate()`), ledgered in `schema_migrations`. New change = new `NNN_*.sql`, portable SQL, never edit applied files.
 - **Jobs:** controllers `enqueue()` and return; worker (10s tick, `unref`'d, skipped in tests) leases due rows, exponential backoff, `dead` parking, 7d prune of `done`. Built-in `email.send` -> `Mailer` port (`LogMailer` to `data/outbox/` in dev).
 - **Audit:** `user.registered/verified/invited/invite_accepted/password_reset/deleted/account_deleted` to stdout + `data/audit.log` (best-effort).
-- **Observability:** JSON logs (`LOG_LEVEL`), per-route metrics, 5xx -> `reportError` (log + optional `ERROR_WEBHOOK_URL`).
+- **Observability:** JSON logs (`LOG_LEVEL`), per-route metrics, 5xx -> `reportError` (log + optional `ERROR_WEBHOOK_URL`). Observability metrics (`server/infrastructure/observability.ts` + `GET /api/metrics`) are per-process; horizontally scaled / multi-instance setups require Prometheus or StatsD for centralized aggregation. In single-instance setups, no behavior change occurs.
 
 ## Security Posture
 
-httpOnly session cookies · bcrypt hashes only · first-user-admin bootstrap (no role input) · 5-fail/15-min lockout + IP (5/15m) + per-account login (10/15m) + registration (3/hour/IP) throttles · single-use hashed tokens with sensible TTLs · Helmet + CORS allowlist · JWT fail-closed in prod · runtime DB/outbox gitignored · Swagger dev-only.
+httpOnly session cookies · bcrypt hashes (`BCRYPT_ROUNDS` 10–14, default 12) · first-user-admin bootstrap (no role input) · 5-fail/15-min lockout + IP (5/15m) + per-account login (10/15m per normalized email via `RedisStore` prefix `rl:login:`; in-memory Map fallback when `REDIS_URL` is unset) + registration (3/hour/IP) throttles · single-use hashed tokens with sensible TTLs · Helmet + CORS allowlist · JWT fail-closed in prod · runtime DB/outbox gitignored · Swagger dev-only (`!IS_PROD` in `server/app.ts`) · Legacy `/api` shim sunset headers (`LEGACY_API_SUNSET`) · Express `trust proxy` boot diagnostics · Intentionally shared `billingRepository` across org and subscription ports.
 
 ## Production image
 
@@ -160,7 +160,7 @@ httpOnly session cookies · bcrypt hashes only · first-user-admin bootstrap (no
 ## Testing
 
 ```
-Test Files  16 passed (16) · Tests  92 passed (92)
+Test Files  46 passed (46) · Tests  274 passed (275)
 ```
-AuthService 17 · UserService 15 (self-actions/sole-admin guards, invite, tenancy scoping, cross-org guards) · ProfileService 12 (verification reset on email change, sole admin delete guard) · BillingService 7 (org plan sync, checkout/dunning/idempotency) · billing client 6 (HMAC, price map) · billing UI predicate 2 · password contract 3 + auth forms 3 · requireActiveUser 4 · requirePlan 5 (incl. dunning grace) · tenancy guard 2 · SQLite adapters 4 · job queue 4 (incl. zombie recovery) · axios interceptors 2 · health 1 · App render 2 + router guards 3.
+AuthService 17 · UserService 15 · ProfileService 12 · BillingService 10 · billing client 6 · billing UI predicate 2 · password contract 3 + auth forms 3 · requireActiveUser 4 · requirePlan 8 · tenancy guard 2 · SQLite adapters 4 · Postgres repositories 16 · job queue 4 · axios interceptors 2 · health 5 · Passkeys 7 · Webhooks 6 · Observability 4 · Login account limiter 7 · Bcrypt hasher 4 · Config boot hardening 4 · OpenAPI drift 4 · App render 2 + router guards 3.
 Conventions: services tested against in-file doubles; adapters + queue against real isolated `:memory:` SQLite (`migrate(db)` in `beforeAll`); architecture tripwire `server/tenancy-guard.test.ts` (SQL org-scope + route-chain order, closed-by-default for new route files); no HTTP tests except health (rate limiters make HTTP auth tests flaky — test services instead).

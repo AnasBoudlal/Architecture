@@ -228,7 +228,7 @@ npm run dev`}
             </p>
             <div className="mt-2 font-medium">
               • Application Web : <a href="http://localhost:40001" target="_blank" rel="noreferrer" className="underline font-mono">http://localhost:40001</a><br />
-              • Documentation OpenAPI / Swagger : <a href="http://localhost:40001/api/docs" target="_blank" rel="noreferrer" className="underline font-mono">http://localhost:40001/api/docs</a>
+              • Documentation OpenAPI / Swagger : <a href="http://localhost:40001/api/docs" target="_blank" rel="noreferrer" className="underline font-mono">http://localhost:40001/api/docs</a> (développement uniquement ; désactivé en production via <code className="font-mono text-xs">!IS_PROD</code> dans <code className="font-mono text-xs">server/app.ts</code>)
             </div>
           </div>
         </div>
@@ -921,8 +921,23 @@ v1Router.use('/products', productRoutes);`}
                 </tr>
                 <tr>
                   <td className="py-2 px-3 font-mono font-medium text-black">REDIS_URL</td>
-                  <td className="py-2 px-3">Cache distribué, rate limiting et métriques.</td>
+                  <td className="py-2 px-3">Cache distribué, rate limiting login (<code className="font-mono text-xs">rl:login:</code>) et métriques.</td>
                   <td className="py-2 px-3 font-mono text-xs">redis://localhost:6379</td>
+                </tr>
+                <tr>
+                  <td className="py-2 px-3 font-mono font-medium text-black">BCRYPT_ROUNDS</td>
+                  <td className="py-2 px-3">Nombre de tours de hachage bcrypt pour les mots de passe (validé entre 10 et 14).</td>
+                  <td className="py-2 px-3 font-mono text-xs">12</td>
+                </tr>
+                <tr>
+                  <td className="py-2 px-3 font-mono font-medium text-black">TRUST_PROXY</td>
+                  <td className="py-2 px-3">Durcissement reverse proxy (0 ou 1). Alerte si aucun proxy détecté ou en prod sans trust.</td>
+                  <td className="py-2 px-3 font-mono text-xs">1</td>
+                </tr>
+                <tr>
+                  <td className="py-2 px-3 font-mono font-medium text-black">LEGACY_API_SUNSET</td>
+                  <td className="py-2 px-3">Date de fin de vie de l'API /api legacy retournant les headers Sunset et Deprecation.</td>
+                  <td className="py-2 px-3 font-mono text-xs">2026-12-31</td>
                 </tr>
                 <tr>
                   <td className="py-2 px-3 font-mono font-medium text-black">SENTRY_DSN</td>
@@ -942,18 +957,23 @@ v1Router.use('/products', productRoutes);`}
           <ul className="text-xs sm:text-sm text-gray-600 space-y-1.5 pl-5 list-disc">
             <li><strong>Protection CSRF Double-Submit :</strong> toute requête mutante avec cookie de session exige le header correspondant <code className="font-mono text-xs">X-CSRF-Token</code>.</li>
             <li><strong>Conformité RGPD :</strong> export complet des données personnelles (<code className="font-mono text-xs">GET /api/v1/me/export</code>) et droit à l'oubli (<code className="font-mono text-xs">DELETE /api/v1/me/purge</code>) avec anonymisation d'audit.</li>
-            <li><strong>En-têtes de sécurité :</strong> Helmet avec Content Security Policy (CSP) en production.</li>
-            <li><strong>Throttling & Throttling par compte :</strong> limitation globale par IP et par compte utilisateur pour bloquer les attaques par force brute.</li>
+            <li><strong>Hachage robuste & Rounds configurables :</strong> <code className="font-mono text-xs">BCRYPT_ROUNDS</code> paramétrable (défaut 12, validé entre 10 et 14).</li>
+            <li><strong>En-têtes de sécurité & Proxy :</strong> Helmet avec Content Security Policy (CSP) en production. Diagnostic au boot avertissant si <code className="font-mono text-xs">TRUST_PROXY=1</code> sans proxy en amont ou en production sans proxy de confiance.</li>
+            <li><strong>Throttling par compte & IP :</strong> limitation stricte à 10 tentatives / 15 minutes par email normalisé via Redis (<code className="font-mono text-xs">rl:login:</code>) avec repli en mémoire Map si Redis est absent.</li>
+            <li><strong>Dépréciation d'API & Sunset :</strong> l'ancien préfixe <code className="font-mono text-xs">/api/*</code> émet les en-têtes standards <code className="font-mono text-xs">Sunset</code>, <code className="font-mono text-xs">Deprecation</code> et <code className="font-mono text-xs">Warning</code> conformément à <code className="font-mono text-xs">LEGACY_API_SUNSET</code>.</li>
           </ul>
         </div>
 
         {/* Observabilité & Docker */}
         <div id="observabilite" className="mt-8 space-y-3">
           <h3 className="text-lg font-semibold text-gray-900">
-            6.6 Observabilité (Sentry & OpenTelemetry)
+            6.6 Observabilité (Métriques, Sentry & OpenTelemetry)
           </h3>
           <p className="text-sm text-gray-600 leading-relaxed">
             Les erreurs 5xx sont automatiquement expédiées à Sentry avec leur identifiant de trace (<code className="font-mono text-xs">traceId</code>). L'interface <code className="font-mono text-xs">telemetry.ts</code> permet de créer des spans OpenTelemetry avec zéro overhead.
+          </p>
+          <p className="text-sm text-gray-600 leading-relaxed">
+            L'endpoint d'observabilité <code className="font-mono text-xs">GET /api/metrics</code> fournit des compteurs et histogrammes in-process. Pour les déploiements horizontaux multi-instances, ces métriques sont calculées par processus Node.js et nécessitent un collecteur centralisé (Prometheus ou StatsD).
           </p>
         </div>
 
