@@ -77,6 +77,51 @@ const SQL_ALLOWLIST: Allowance[] = [
     match: 'delete from oauth_accounts where id = ?',
     reason: 'PK UNLINK: User unlinks a specific OAuth provider identity by primary key.',
   },
+  {
+    file: 'PgUserRepository.ts',
+    match: 'select count(*) as count from users',
+    reason: 'BOOTSTRAP: hasUsers() returns a scalar count for first-user-admin detection; no rows leak.',
+  },
+  {
+    file: 'PgUserRepository.ts',
+    match: 'select * from users where email = $1',
+    reason: 'GLOBAL IDENTITY: login needs no tenant hint; returns one row for credential check only.',
+  },
+  {
+    file: 'PgUserRepository.ts',
+    match: 'select * from users where id = $1',
+    reason: 'JWT-SUBJECT HYDRATION: requireActiveUser loads the caller by token subject; mutations re-check org at the service layer (UserService id-oracle guard, tested).',
+  },
+  {
+    file: 'PgUserRepository.ts',
+    match: 'delete from users where id = $1',
+    reason: 'PK delete reached only after UserService.deleteUser(id, orgId) proves target-in-org (404 otherwise).',
+  },
+  {
+    file: 'PgBillingRepository.ts',
+    match: 'select * from subscriptions where provider_ref = $1',
+    reason: 'WEBHOOK REVERSE LOOKUP: Stripe sends subscription id, not org. Called only post-HMAC from webhook handlers; keyed by unguessable provider id, single row, no listing.',
+  },
+  {
+    file: 'PgApiKeyRepository.ts',
+    match: 'select * from api_keys where key_hash = $1',
+    reason: 'GLOBAL KEY LOOKUP: API key bearer auth finds credential by SHA-256 hash before tenant hydration.',
+  },
+  {
+    file: 'PgOAuthAccountRepository.ts',
+    match: 'select * from oauth_accounts where provider = $1 and provider_sub = $2',
+    reason: 'FEDERATED IDENTITY LOOKUP: OAuth callback finds existing linked identity by provider and subject before tenant resolution.',
+  },
+  {
+    file: 'PgOAuthAccountRepository.ts',
+    match: 'select * from oauth_accounts where user_id = $1 order by created_at desc',
+    reason: 'USER OAUTH LINKAGES: Caller manages linked provider credentials across workspaces.',
+  },
+  {
+    file: 'PgOAuthAccountRepository.ts',
+    match: 'delete from oauth_accounts where id = $1',
+    reason: 'PK UNLINK: User unlinks a specific OAuth provider identity by primary key.',
+  },
 ];
 
 function tenantTables(): Set<string> {
@@ -94,7 +139,7 @@ function tenantTables(): Set<string> {
 function extractStatements(file: string): string[] {
   const src = fs.readFileSync(file, 'utf-8');
   const found: string[] = [];
-  // db.prepare(`...`), db.prepare('...'), db.prepare("...")
+  // 1. db.prepare(`...`), db.prepare('...'), db.prepare("...")
   const re = /\.prepare\(\s*(`(?:[^`\\]|\\.)*`|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*\)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(src)) !== null) {
@@ -105,6 +150,29 @@ function extractStatements(file: string): string[] {
       if (s) found.push(s);
     }
   }
+
+  // 2. this.db.query(...) or pgExecutor.query(...)
+  const reQuery = /\.query(?:<[^>]+>)?\(\s*(`[\s\S]*?`|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")/g;
+  while ((m = reQuery.exec(src)) !== null) {
+    const raw = m[1]!;
+    const sql = raw.slice(1, -1);
+    for (const stmt of sql.split(';')) {
+      const s = stmt.trim();
+      if (s) found.push(s);
+    }
+  }
+
+  // 3. const query = `...` or const sql = `...`
+  const reVar = /const\s+(?:query|sql|text)\s*=\s*(`[\s\S]*?`|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")/g;
+  while ((m = reVar.exec(src)) !== null) {
+    const raw = m[1]!;
+    const sql = raw.slice(1, -1);
+    for (const stmt of sql.split(';')) {
+      const s = stmt.trim();
+      if (s) found.push(s);
+    }
+  }
+
   return found;
 }
 
@@ -127,7 +195,9 @@ describe('tenancy guard', () => {
     const tenants = tenantTables();
     expect(tenants.size).toBeGreaterThan(0); // guard must never pass vacuously
 
-    const files = fs.readdirSync(REPOS_DIR).filter((f) => f.startsWith('Sqlite') && f.endsWith('.ts'));
+    const files = fs
+      .readdirSync(REPOS_DIR)
+      .filter((f) => (f.startsWith('Sqlite') || f.startsWith('Pg')) && f.endsWith('.ts') && !f.endsWith('.test.ts'));
     expect(files.length).toBeGreaterThan(0);
 
     const used = new Set<number>();
