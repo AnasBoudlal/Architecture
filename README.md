@@ -1,4 +1,4 @@
-# Nexora — Clean Architecture Starter
+Clean Architecture Starter
 
 Nexora is a clean, full-stack SaaS starter with React and Node. Built with Clean Architecture and DDD principles for apps that need to scale.
 
