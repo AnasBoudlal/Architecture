@@ -13,7 +13,7 @@ import { authenticate } from './api/middleware/authenticate';
 import { createRequireActiveUser } from './api/middleware/requireActiveUser';
 import { authorizeAdmin } from './api/middleware/authorize';
 import { userRepository } from './infrastructure/repositories/SharedUserRepository';
-import { CORS_ORIGINS, TRUST_PROXY, IS_PROD, DATABASE_URL, LEGACY_API_SUNSET, REDIS_URL, PROXY_HEADERS_SEEN } from './config/index';
+import { CORS_ORIGINS, TRUST_PROXY, IS_PROD, IS_VERCEL, DATA_DIR, DATABASE_URL, LEGACY_API_SUNSET, REDIS_URL, PROXY_HEADERS_SEEN } from './config/index';
 
 import { swaggerSpec } from './config/swagger';
 import swaggerUi from 'swagger-ui-express';
@@ -240,7 +240,7 @@ app.use('/api', (_req, res) => {
 });
 
 // Local uploads static serving (dev/test LocalStorage — authenticated + hardened against stored XSS)
-const uploadsDir = path.resolve(process.cwd(), 'data', 'uploads');
+const uploadsDir = path.resolve(DATA_DIR || path.resolve(process.cwd(), 'data'), 'uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
@@ -293,7 +293,7 @@ app.get(['/documentation', '/documentation/*'], (_req, res) => {
 // PRODUCTION LIFECYCLE: `npm run build` emits the Vite SPA into `dist/`.
 // Serve it here (with SPA fallback) so one process hosts API + frontend.
 // Development skips this — `server.ts` mounts Vite middleware instead.
-if (IS_PROD) {
+if (IS_PROD && !IS_VERCEL) {
   const distDir = path.resolve(process.cwd(), 'dist');
   if (fs.existsSync(distDir)) {
     app.use(express.static(distDir));

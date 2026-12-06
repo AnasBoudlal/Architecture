@@ -158,6 +158,19 @@ export function LoginPage() {
               ? 'Enter the 6-digit code from your authenticator app or a recovery code.'
               : 'Sign in to your account'}
           </p>
+          {!mfaRequired && (
+            <button
+              type="button"
+              onClick={() => {
+                setEmail('admin@demo.local');
+                setPassword('Admin1234!');
+                setErrors({});
+              }}
+              className="liquid-glass-pill mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-slate-800 dark:text-slate-100 hover:scale-[1.02] transition-transform cursor-pointer"
+            >
+              Demo Admin: <span className="font-mono">admin@demo.local</span> (click to fill)
+            </button>
+          )}
           {justVerified && !mfaRequired && (
             <p className="text-emerald-900 dark:text-emerald-200 bg-emerald-50/85 dark:bg-emerald-950/60 border border-emerald-300/80 rounded-2xl text-sm mt-4 px-3 py-2 backdrop-blur-sm">
               Email verified — sign in to continue.

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { Resend } from 'resend';
 import { logger } from './observability';
-import { RESEND_API_KEY, MAIL_FROM, MAILER_DRIVER } from '../config/index';
+import { RESEND_API_KEY, MAIL_FROM, MAILER_DRIVER, DATA_DIR } from '../config/index';
 
 // ============================================================================
 // Mailer PORT + adapters. Domain/services compose message content; this layer
@@ -24,7 +24,7 @@ export interface Mailer {
 
 export class LogMailer implements Mailer {
   async send(email: Email): Promise<void> {
-    const dir = path.join(process.cwd(), 'data', 'outbox');
+    const dir = path.join(DATA_DIR || path.join(process.cwd(), 'data'), 'outbox');
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `${Date.now()}-${Math.random().toString(36).slice(2)}.eml`);
     fs.writeFileSync(

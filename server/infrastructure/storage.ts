@@ -10,6 +10,7 @@ import {
   AWS_ACCESS_KEY_ID,
   AWS_SECRET_ACCESS_KEY,
   S3_ENDPOINT,
+  DATA_DIR,
 } from '../config/index';
 
 // ============================================================================
@@ -31,7 +32,10 @@ export class LocalStorage implements Storage {
   private baseDir: string;
   private appUrl: string;
 
-  constructor(baseDir = path.resolve(process.cwd(), 'data', 'uploads'), appUrl = APP_URL) {
+  constructor(
+    baseDir = path.resolve(DATA_DIR || path.resolve(process.cwd(), 'data'), 'uploads'),
+    appUrl = APP_URL
+  ) {
     this.baseDir = baseDir;
     this.appUrl = appUrl.replace(/\/+$/, '');
   }

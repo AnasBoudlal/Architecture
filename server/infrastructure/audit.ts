@@ -1,11 +1,11 @@
 import fs from 'fs';
 import path from 'path';
 import { db } from './database';
-import { DATABASE_URL } from '../config/index';
+import { DATABASE_URL, DATA_DIR } from '../config/index';
 import { pgExecutor } from './pg';
 import { redactPII } from './observability';
 
-const AUDIT_LOG_PATH = path.join(process.cwd(), 'data', 'audit.log');
+const AUDIT_LOG_PATH = path.join(DATA_DIR || path.join(process.cwd(), 'data'), 'audit.log');
 const isPostgresActive = Boolean(DATABASE_URL && DATABASE_URL.trim().length > 0);
 
 // Audit trail (compliance): dual-persisted (SQLite/PostgreSQL indexed table + append-only JSONL file)

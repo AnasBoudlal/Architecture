@@ -10,8 +10,12 @@
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
 export const IS_PROD = NODE_ENV === 'production';
 export const IS_TEST = NODE_ENV === 'test';
+export const IS_VERCEL = Boolean(process.env.VERCEL);
+export const DATA_DIR = process.env.DATA_DIR?.trim() || (IS_VERCEL ? '/tmp/data' : '');
 export const DB_PATH = process.env.DB_PATH?.trim() || '';
-export const MIGRATIONS_DIR = process.env.MIGRATIONS_DIR?.trim() || '';
+export const MIGRATIONS_DIR =
+  process.env.MIGRATIONS_DIR?.trim() ||
+  (IS_VERCEL ? `${process.cwd()}/server/infrastructure/db/migrations` : '');
 
 // SECURITY: the JWT signing secret must never fall back to a hardcoded value
 // in production — a predictable secret lets anyone forge admin tokens.
@@ -155,6 +159,8 @@ export default {
   PROXY_HEADERS_SEEN,
   PORT,
   IS_PROD,
+  IS_VERCEL,
+  DATA_DIR,
   DATABASE_URL,
   PG_SSL_REJECT_UNAUTHORIZED,
   PG_SSL_CA,

@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "server/infrastructure/db/migrations/**"
+    }
+  },
   "redirects": [
     {
       "source": "/documentation",
@@ -13,7 +18,11 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|diagrams/|fonts/|logo\\.png|favicon\\.).*)",
+      "source": "/api/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!api/|assets/|diagrams/|fonts/|logo\\.png|favicon\\.).*)",
       "destination": "/index.html"
     }
   ]
