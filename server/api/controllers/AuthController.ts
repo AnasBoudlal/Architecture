@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import { AuthService, SessionTokens } from '../../domain/services/AuthService';
 import { OAuthService } from '../../domain/services/OAuthService';
 import { ActiveUserRequest } from '../middleware/requireActiveUser';
@@ -164,7 +165,7 @@ export class AuthController {
 
       res.json(toResponse(
         fullUser.id, fullUser.name, fullUser.email, fullUser.role,
-        fullUser.isVerified, fullUser.orgId
+        fullUser.isVerified, authReq.tenant?.orgId ?? fullUser.orgId
       ));
     } catch (error) {
       next(error);
@@ -307,11 +308,15 @@ export class AuthController {
 
   verify2Fa = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { mfaToken, code } = req.body || {};
+      const bodyToken = typeof req.body?.mfaToken === 'string' ? req.body.mfaToken : undefined;
+      const cookieToken = typeof req.cookies?.mfa_token === 'string' ? req.cookies.mfa_token : undefined;
+      const mfaToken = bodyToken || cookieToken;
+      const code = typeof req.body?.code === 'string' ? req.body.code : undefined;
       if (!mfaToken || !code) {
         throw new ValidationException('Validation failed', { error: 'mfaToken and code are required' });
       }
       const result = await this.authService.verify2Fa(mfaToken, code, req.ip);
+      res.clearCookie('mfa_token', CLEAR_COOKIE_OPTIONS);
       this.setSession(res, result.tokens);
       audit('user.2fa_login', result.user.id, {});
       res.status(200).json(toResponse(
@@ -374,10 +379,21 @@ export class AuthController {
       }
       const provider = (req.params.provider || (req.query.provider as string) || '').toLowerCase() as 'google' | 'github';
       const code = (req.query.code || req.body?.code) as string | undefined;
-      const state = (req.query.state || req.body?.state) as string | undefined;
-      const savedState = req.cookies?.oauth_state as string | undefined;
+      const state = typeof (req.query.state ?? req.body?.state) === 'string'
+        ? String(req.query.state ?? req.body?.state)
+        : undefined;
+      const savedState = typeof req.cookies?.oauth_state === 'string'
+        ? req.cookies.oauth_state
+        : undefined;
 
-      if (savedState && state && state !== savedState) {
+      // Fail-closed OAuth CSRF state check: both state param and httpOnly cookie MUST exist and match
+      const stateValid = Boolean(
+        savedState &&
+        state &&
+        Buffer.byteLength(savedState) === Buffer.byteLength(state) &&
+        crypto.timingSafeEqual(Buffer.from(savedState), Buffer.from(state))
+      );
+      if (!stateValid) {
         res.status(400).json({ message: 'Invalid OAuth state' });
         return;
       }
@@ -395,7 +411,15 @@ export class AuthController {
         if (req.headers.accept?.includes('application/json')) {
           res.json({ mfaRequired: true, mfaToken: result.mfaToken });
         } else {
-          res.redirect(`/login?mfa=1&token=${encodeURIComponent(result.mfaToken)}`);
+          // Deliver MFA challenge token in httpOnly cookie (never leak JWT in URL query string)
+          res.cookie('mfa_token', result.mfaToken, {
+            httpOnly: true,
+            secure: IS_PROD,
+            sameSite: 'lax',
+            maxAge: 5 * 60 * 1000,
+            path: '/',
+          });
+          res.redirect('/login?mfa=1');
         }
         return;
       }

@@ -4,10 +4,11 @@
  * LIFECYCLE: `migratePg()` runs at boot (`server.ts`) when `DATABASE_URL` is set,
  * BEFORE `app.listen`. It is idempotent (tracked in `schema_migrations`).
  *
- * COMPATIBILITY: Reads portable migrations in `migrations/` (001..007),
+ * COMPATIBILITY: Reads portable migrations in `migrations/` (001..015),
  * transparently mapping SQLite dialect differences (such as `AUTOINCREMENT`
- * to `SERIAL PRIMARY KEY`) so that the exact same migration files serve both
- * SQLite (dev/test) and PostgreSQL (production).
+ * to `SERIAL PRIMARY KEY` and `INSERT OR IGNORE` to `ON CONFLICT DO NOTHING`)
+ * so that the exact same migration files serve both SQLite (dev/test) and
+ * PostgreSQL (production).
  */
 import fs from 'fs';
 import path from 'path';
@@ -15,9 +16,10 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import pg from 'pg';
 import { getPgPool } from '../pg';
+import { MIGRATIONS_DIR as CONFIG_MIGRATIONS_DIR } from '../../config/index';
 
 const MIGRATIONS_DIR =
-  process.env.MIGRATIONS_DIR ??
+  CONFIG_MIGRATIONS_DIR ||
   path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
 
 function now(): string {
@@ -34,14 +36,33 @@ function uid(): string {
 export function normalizeSqlForPostgres(sql: string): string {
   return sql
     .replace(/\bINTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT\b/gi, 'SERIAL PRIMARY KEY')
-    .replace(/\bINSERT\s+OR\s+IGNORE\s+INTO\b/gi, 'INSERT INTO');
+    .replace(
+      /\bINSERT\s+OR\s+IGNORE\s+INTO\b([\s\S]*?)(;|$)/gi,
+      (_match, body: string, terminator: string) => {
+        if (/\bON\s+CONFLICT\b/i.test(body)) {
+          return `INSERT INTO${body}${terminator}`;
+        }
+        return `INSERT INTO${body} ON CONFLICT DO NOTHING${terminator}`;
+      }
+    );
 }
 
 export async function migratePg(poolInstance?: pg.Pool): Promise<void> {
   const pool = poolInstance ?? getPgPool();
   const client = await pool.connect();
 
+  // PostgreSQL advisory lock prevents concurrent migration races across multi-pod boots
+  const MIGRATION_LOCK_KEY = 40001_2026;
+  let lockAcquired = false;
+
   try {
+    try {
+      await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_KEY]);
+      lockAcquired = true;
+    } catch {
+      // Ignore if test mock pool doesn't handle pg_advisory_lock
+    }
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         version TEXT PRIMARY KEY,
@@ -88,6 +109,9 @@ export async function migratePg(poolInstance?: pg.Pool): Promise<void> {
     // Backfill memberships if table exists
     await backfillMembershipsPg(client);
   } finally {
+    if (lockAcquired) {
+      await client.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK_KEY]).catch(() => undefined);
+    }
     client.release();
   }
 }

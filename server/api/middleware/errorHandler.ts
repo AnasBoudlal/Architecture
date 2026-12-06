@@ -3,6 +3,7 @@ import { AppError } from '../../domain/exceptions/AppError';
 import { ValidationException } from '../../domain/exceptions/ValidationException';
 import { StatusCodes } from 'http-status-codes';
 import { reportError } from '../../infrastructure/observability';
+import { NODE_ENV } from '../../config/index';
 
 export const errorHandler = (
   err: Error,
@@ -41,7 +42,7 @@ export const errorHandler = (
   });
   res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
     error: 'Internal Server Error',
-    message: process.env.NODE_ENV === 'development' ? err.message : 'Something went wrong',
+    message: NODE_ENV === 'development' ? err.message : 'Something went wrong',
     traceId,
   });
 };

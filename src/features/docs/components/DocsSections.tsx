@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import {
   Layers,
   Terminal,
@@ -14,12 +15,35 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { CodeBlock } from './CodeBlock';
+import { ArchifyDiagram } from './ArchifyDiagram';
+import { LiquidGlass } from '@/components/ui/liquid-glass';
+import { useLanguage } from '@/context/LanguageContext';
+
+const LazyDocsSectionsAr = lazy(() =>
+  import('./DocsSectionsAr').then((m) => ({ default: m.DocsSectionsAr }))
+);
 
 interface DocsSectionsProps {
   searchTerm: string;
 }
 
 export function DocsSections({ searchTerm }: DocsSectionsProps) {
+  const { isArabic, setLang } = useLanguage();
+
+  if (isArabic) {
+    return (
+      <Suspense
+        fallback={
+          <div className="liquid-glass-panel rounded-3xl p-8 text-center text-sm text-slate-600 dark:text-slate-300">
+            جاري تحميل التوثيق العربي...
+          </div>
+        }
+      >
+        <LazyDocsSectionsAr searchTerm={searchTerm} />
+      </Suspense>
+    );
+  }
+
   const highlightClass = (text: string) => {
     if (!searchTerm.trim()) return '';
     return text.toLowerCase().includes(searchTerm.toLowerCase()) ? 'bg-yellow-100 ring-2 ring-yellow-300 rounded' : '';
@@ -28,18 +52,27 @@ export function DocsSections({ searchTerm }: DocsSectionsProps) {
   return (
     <div className="space-y-12 pb-16">
       {/* Header Intro Banner */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-black text-white">
-            <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
-            Guide Développeur Officiel
-          </span>
-          <span className="px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
-            Par Yahia Naim
-          </span>
-          <span className="px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-            Clean Architecture & DDD · Production Ready
-          </span>
+      <LiquidGlass variant="panel" radius={28} depth={1.6} blur={4.2} className="rounded-[28px] p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-black text-white">
+              <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
+              Guide Développeur Officiel
+            </span>
+            <span className="px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+              Par Yahia Naim
+            </span>
+            <span className="px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Clean Architecture & DDD · Production Ready
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLang('ar')}
+            className="liquid-glass-pill px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-950 dark:text-white cursor-pointer font-arabic-display"
+          >
+            النسخة العربية (RTL)
+          </button>
         </div>
 
         <h1 className="text-2xl sm:text-4xl font-extrabold text-black tracking-tight mb-3">
@@ -51,18 +84,18 @@ export function DocsSections({ searchTerm }: DocsSectionsProps) {
           mécanisme de sécurité et la démarche étape par étape pour étendre ce projet.
         </p>
 
-        <div className="mt-6 pt-6 border-t border-gray-100 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-medium text-gray-500">
-          <div>⚛️ <strong className="text-gray-800">React 19</strong> + Vite</div>
-          <div>🛡️ <strong className="text-gray-800">TypeScript</strong> Strict</div>
-          <div>⚡ <strong className="text-gray-800">Express 4</strong> + Ports/Adapters</div>
-          <div>🗄️ <strong className="text-gray-800">SQLite / Postgres</strong> + Migrations</div>
+        <div className="mt-6 pt-6 border-t border-slate-900/10 dark:border-white/15 grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-medium text-slate-700 dark:text-slate-200">
+          <div>⚛️ <strong className="text-slate-950 dark:text-white">React 19</strong> + Vite</div>
+          <div>🛡️ <strong className="text-slate-950 dark:text-white">TypeScript</strong> Strict</div>
+          <div>⚡ <strong className="text-slate-950 dark:text-white">Express 4</strong> + Ports</div>
+          <div>🗄️ <strong className="text-slate-950 dark:text-white">SQLite / Postgres</strong></div>
         </div>
-      </div>
+      </LiquidGlass>
 
       {/* ==================================================================== */}
       {/* SECTION 1 */}
       {/* ==================================================================== */}
-      <section id="idee-fondamentale" className="scroll-mt-6 bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-xs">
+      <section id="idee-fondamentale" className="scroll-mt-24 liquid-glass rounded-3xl p-6 sm:p-8">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-9 h-9 rounded-xl bg-black text-white flex items-center justify-center font-bold text-sm">
             1
@@ -95,10 +128,17 @@ export function DocsSections({ searchTerm }: DocsSectionsProps) {
           <p className="text-blue-800 text-xs sm:text-sm leading-relaxed">
             <strong>Les dépendances pointent TOUJOURS vers l'INTÉRIEUR.</strong> Le centre (votre logique métier / domaine) ne connaît rien du monde extérieur. Le monde extérieur (bases de données, frameworks HTTP, interfaces graphiques) connaît le centre, mais jamais l'inverse.
           </p>
-          <div className="mt-3 font-mono text-xs bg-blue-100/60 p-2.5 rounded-lg text-blue-950 text-center">
-            API Layer & UI ➔ Domain Services ➔ Domain Entities ⮜ Ports (Interfaces) ⮜ Infrastructure Adapters
+          <div className="mt-3 font-mono text-xs bg-blue-100/75 p-2.5 rounded-lg text-blue-950 text-center">
+            API Layer &amp; UI → Domain Services → Domain Entities ← Ports (Interfaces) ← Infrastructure Adapters
           </div>
         </div>
+
+        <ArchifyDiagram
+          name="clean-architecture-layers"
+          title="Diagramme interactif des couches Clean Architecture et Hexagonal Ports & Adapters"
+          caption="Vue interactive des couches : React 19 SPA, Express 4 API, Domain Core, Ports et Adaptateurs SQLite / PostgreSQL / Redis / Stripe."
+          height={540}
+        />
 
         {/* 4 Couches */}
         <div id="quatre-couches" className="mt-8">
@@ -176,7 +216,7 @@ export function DocsSections({ searchTerm }: DocsSectionsProps) {
       {/* ==================================================================== */}
       {/* SECTION 2 */}
       {/* ==================================================================== */}
-      <section id="demarrage-rapide" className="scroll-mt-6 bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-xs">
+      <section id="demarrage-rapide" className="scroll-mt-24 liquid-glass rounded-3xl p-6 sm:p-8">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-9 h-9 rounded-xl bg-black text-white flex items-center justify-center font-bold text-sm">
             2
@@ -300,7 +340,7 @@ npm run dev`}
       {/* ==================================================================== */}
       {/* SECTION 3 */}
       {/* ==================================================================== */}
-      <section id="comment-ca-fonctionne" className="scroll-mt-6 bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-xs">
+      <section id="comment-ca-fonctionne" className="scroll-mt-24 liquid-glass rounded-3xl p-6 sm:p-8">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-9 h-9 rounded-xl bg-black text-white flex items-center justify-center font-bold text-sm">
             3
@@ -316,8 +356,14 @@ npm run dev`}
         {/* Cycle de vie */}
         <div id="cycle-requete" className="mt-6 space-y-3">
           <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-            <Workflow className="w-4 h-4 text-gray-700" /> Le cycle de vie d'une requête (Exemple : Création d'utilisateur)
+            <Workflow className="w-4 h-4 text-gray-700" /> Le cycle de vie d'une requête & Pipeline Sécurité
           </h3>
+          <ArchifyDiagram
+            name="request-security-pipeline"
+            title="Diagramme interactif du pipeline de middlewares HTTP et sécurité"
+            caption="Ordre exact des middlewares dans server/app.ts : Stripe Raw Webhook, Rate Limiting Redis, Double-Submit CSRF, JWT, Liveness, Multi-Tenant & Idempotency."
+            height={540}
+          />
           <p className="text-sm text-gray-600 leading-relaxed">
             Voici le parcours exact suivi par les données lorsqu'un utilisateur soumet un formulaire :
           </p>
@@ -538,7 +584,7 @@ reportError(err, { traceId, url: req.url, method: req.method });`}
       {/* ==================================================================== */}
       {/* SECTION 4 */}
       {/* ==================================================================== */}
-      <section id="cas-utilisation" className="scroll-mt-6 bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-xs">
+      <section id="cas-utilisation" className="scroll-mt-24 liquid-glass rounded-3xl p-6 sm:p-8">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-9 h-9 rounded-xl bg-black text-white flex items-center justify-center font-bold text-sm">
             4
@@ -642,7 +688,7 @@ reportError(err, { traceId, url: req.url, method: req.method });`}
       {/* ==================================================================== */}
       {/* SECTION 5 */}
       {/* ==================================================================== */}
-      <section id="ajouter-fonctionnalite" className="scroll-mt-6 bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-xs">
+      <section id="ajouter-fonctionnalite" className="scroll-mt-24 liquid-glass rounded-3xl p-6 sm:p-8">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-9 h-9 rounded-xl bg-black text-white flex items-center justify-center font-bold text-sm">
             5
@@ -829,7 +875,7 @@ v1Router.use('/products', productRoutes);`}
       {/* ==================================================================== */}
       {/* SECTION 6 */}
       {/* ==================================================================== */}
-      <section id="passer-en-production" className="scroll-mt-6 bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-xs">
+      <section id="passer-en-production" className="scroll-mt-24 liquid-glass rounded-3xl p-6 sm:p-8">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-9 h-9 rounded-xl bg-black text-white flex items-center justify-center font-bold text-sm">
             6
@@ -996,7 +1042,7 @@ docker compose up -d`}
       {/* ==================================================================== */}
       {/* SECTION 7 */}
       {/* ==================================================================== */}
-      <section id="ressources-liens" className="scroll-mt-6 bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-xs">
+      <section id="ressources-liens" className="scroll-mt-24 liquid-glass rounded-3xl p-6 sm:p-8">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-9 h-9 rounded-xl bg-black text-white flex items-center justify-center font-bold text-sm">
             7
@@ -1128,7 +1174,349 @@ docker compose up -d`}
         </div>
 
         <div className="mt-8 pt-6 border-t border-gray-100 text-center text-xs text-gray-400">
-          — Fin du Guide Développeur — Fait avec passion par Yahia Naim
+          — Ressources & Références · Continuez vers les sections avancées (8–12) ci-dessous —
+        </div>
+      </section>
+
+      {/* ==================================================================== */}
+      {/* SECTION 8 — Auth Avancée (2FA, OAuth, Passkeys) */}
+      {/* ==================================================================== */}
+      <section id="auth-avancee" className="scroll-mt-24 liquid-glass rounded-3xl p-6 sm:p-8">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-9 h-9 rounded-xl bg-slate-950 text-white flex items-center justify-center font-bold text-sm">
+            8
+          </div>
+          <div>
+            <h2 className={`text-xl sm:text-2xl font-bold text-slate-950 ${highlightClass('Auth Avancée : 2FA, OAuth & Passkeys')}`}>
+              Auth Avancée : 2FA, OAuth 2.0 &amp; Passkeys FIDO2
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Sessions httpOnly dual-token, TOTP 80-bit, OAuth Google/GitHub vérifié et Passkeys anti-replay
+            </p>
+          </div>
+        </div>
+
+        <div id="auth-diagramme" className="mt-6">
+          <ArchifyDiagram
+            name="auth-session-flows"
+            title="Diagramme de séquence Authentification, 2FA, OAuth, Passkeys et Rotation de Tokens"
+            caption="Parcours complet : Login + 2FA TOTP, OAuth CSRF fail-closed, Passkey single-use server challenge et rafraîchissement silencieux Axios 401."
+            height={620}
+          />
+        </div>
+
+        <div id="auth-2fa-totp" className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="liquid-glass-pill rounded-2xl p-4 space-y-2">
+            <h3 className="font-semibold text-sm text-slate-950 flex items-center gap-2">
+              <Lock className="w-4 h-4 text-indigo-600" /> 2FA TOTP &amp; Codes de secours
+            </h3>
+            <ul className="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
+              <li>Endpoints : <code className="font-mono">POST /api/v1/auth/2fa/setup|enable|verify|disable</code>.</li>
+              <li>Validation stricte 6 chiffres ASCII (<code className="font-mono">/^\d&#123;6&#125;$/</code>) avec comparaison <code className="font-mono">timingSafeEqual</code>.</li>
+              <li>Codes de secours à <strong>80 bits d’entropie</strong> hachés en SHA-256 et détruits après usage.</li>
+              <li>Jeton <code className="font-mono">mfaToken</code> à usage unique, livré en cookie <code className="font-mono">httpOnly</code> lors d’un flux OAuth.</li>
+            </ul>
+          </div>
+
+          <div id="auth-oauth-passkeys" className="liquid-glass-pill rounded-2xl p-4 space-y-2">
+            <h3 className="font-semibold text-sm text-slate-950 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" /> OAuth 2.0 &amp; Passkeys FIDO2
+            </h3>
+            <ul className="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
+              <li><strong>OAuth CSRF fail-closed :</strong> rejette tout callback si le cookie <code className="font-mono">oauth_state</code> ou le paramètre <code className="font-mono">state</code> manque ou diffère.</li>
+              <li><strong>GitHub vérifié :</strong> interroge toujours <code className="font-mono">/user/emails</code> avec <code className="font-mono">verified === true</code> avant liaison.</li>
+              <li><strong>Passkeys anti-replay :</strong> les challenges WebAuthn sont stockés côté serveur (TTL 5 min) et consommés atomiquement, bloquant le replay des passkeys synchronisées (<code className="font-mono">signCount = 0</code>).</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* ==================================================================== */}
+      {/* SECTION 9 — Modèle de données, Workspaces & Clés API */}
+      {/* ==================================================================== */}
+      <section id="modele-donnees-workspaces" className="scroll-mt-24 liquid-glass rounded-3xl p-6 sm:p-8">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-9 h-9 rounded-xl bg-slate-950 text-white flex items-center justify-center font-bold text-sm">
+            9
+          </div>
+          <div>
+            <h2 className={`text-xl sm:text-2xl font-bold text-slate-950 ${highlightClass('Modèle de Données, Workspaces & Clés API')}`}>
+              Modèle de Données, Multi-Workspaces, Clés API &amp; RGPD
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500">
+              15 migrations portables SQLite / PostgreSQL, adhésions multi-organisations et conformité RGPD
+            </p>
+          </div>
+        </div>
+
+        <div id="erd-diagramme" className="mt-6">
+          <ArchifyDiagram
+            name="multi-tenant-data-model"
+            title="Diagramme du modèle de données multi-tenant (15 migrations SQLite et PostgreSQL)"
+            caption="Schéma partagé multi-tenant : organizations, memberships, users, tables d'identité/MFA, billing, api_keys, webhooks, audit_logs, outbox_events et jobs."
+            height={540}
+          />
+        </div>
+
+        <div id="workspaces-api-keys" className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-600">
+          <div className="liquid-glass-pill rounded-2xl p-4 space-y-1.5">
+            <h3 className="font-semibold text-sm text-slate-950">Multi-Workspaces</h3>
+            <p>
+              Chaque utilisateur peut appartenir à plusieurs organisations via <code className="font-mono">memberships</code>. L’en-tête <code className="font-mono">X-Organization-Id</code> ou le cookie <code className="font-mono">active_org_id</code> sélectionne la workspace active après vérification en base dans <code className="font-mono">resolveTenant</code>.
+            </p>
+          </div>
+          <div className="liquid-glass-pill rounded-2xl p-4 space-y-1.5">
+            <h3 className="font-semibold text-sm text-slate-950">Clés API Scopées</h3>
+            <p>
+              Routes <code className="font-mono">/api/v1/api-keys</code> protégées par <code className="font-mono">authorizeAdmin</code> + Zod. Les clés <code className="font-mono">sk_live_...</code> sont affichées une seule fois puis stockées uniquement sous forme de hash SHA-256.
+            </p>
+          </div>
+          <div className="liquid-glass-pill rounded-2xl p-4 space-y-1.5">
+            <h3 className="font-semibold text-sm text-slate-950">Conformité RGPD (SQLite + PG)</h3>
+            <p>
+              <code className="font-mono">GET /api/v1/me/export</code> exporte les données personnelles (profil, org, abonnement, clés, audit). <code className="font-mono">DELETE /api/v1/me/purge</code> désactive le compte, révoque les sessions, anonymise l’audit et planifie la purge définitive à J+30.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ==================================================================== */}
+      {/* SECTION 10 — Outbox, Job Queue & Webhooks */}
+      {/* ==================================================================== */}
+      <section id="outbox-webhooks-queue" className="scroll-mt-24 liquid-glass rounded-3xl p-6 sm:p-8">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-9 h-9 rounded-xl bg-slate-950 text-white flex items-center justify-center font-bold text-sm">
+            10
+          </div>
+          <div>
+            <h2 className={`text-xl sm:text-2xl font-bold text-slate-950 ${highlightClass('Outbox, Job Queue & Webhooks')}`}>
+              Outbox Transactionnel, Job Queue &amp; Webhooks SSRF-Safe
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Livraison asynchrone fiable, signatures HMAC-SHA256, reprise après panne et filtrage IP/DNS anti-SSRF
+            </p>
+          </div>
+        </div>
+
+        <div id="async-diagramme" className="mt-6">
+          <ArchifyDiagram
+            name="async-outbox-webhooks-queue"
+            title="Diagramme de l'Outbox transactionnel, de la Job Queue durable et des Webhooks signés"
+            caption="Flux asynchrone : audit() + outbox_events -> OutboxRelay -> JobQueue (baux atomiques & zombie reaper) -> Garde SSRF + HMAC-SHA256."
+            height={540}
+          />
+        </div>
+
+        <div id="webhooks-ssrf" className="mt-6 p-4 rounded-2xl bg-emerald-50/75 border border-emerald-200/80 text-xs sm:text-sm text-emerald-950 space-y-1.5">
+          <div className="font-semibold flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-700" /> Garde-fous Webhooks &amp; Queue
+          </div>
+          <p className="text-emerald-900">
+            <code className="font-mono">ssrfGuard.ts</code> vérifie le protocole, résout le DNS et bloque toute IP privée/loopback/link-local/métadonnées cloud (<code className="font-mono">169.254.169.254</code>, RFC1918, <code className="font-mono">::1</code>) avec <code className="font-mono">redirect: &apos;error&apos;</code>. Les secrets de signature ne sont plus stockés dans la table <code className="font-mono">jobs</code> et sont masqués sur <code className="font-mono">GET /api/v1/webhooks</code>.
+          </p>
+        </div>
+      </section>
+
+      {/* ==================================================================== */}
+      {/* SECTION 11 — Facturation Stripe, Sièges & Dunning */}
+      {/* ==================================================================== */}
+      <section id="facturation-stripe" className="scroll-mt-24 liquid-glass rounded-3xl p-6 sm:p-8">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-9 h-9 rounded-xl bg-slate-950 text-white flex items-center justify-center font-bold text-sm">
+            11
+          </div>
+          <div>
+            <h2 className={`text-xl sm:text-2xl font-bold text-slate-950 ${highlightClass('Facturation Stripe, Sièges & Dunning')}`}>
+              Facturation Stripe, Contrôle des Sièges &amp; Dunning 7 jours
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Intégration REST Stripe légère, synchronisation par webhook HMAC et période de grâce de 7 jours
+            </p>
+          </div>
+        </div>
+
+        <div id="billing-diagramme" className="mt-6">
+          <ArchifyDiagram
+            name="billing-dunning-lifecycle"
+            title="Diagramme de séquence Facturation Stripe, Sièges et Dunning 7 jours"
+            caption="Cycle complet : Checkout admin -> Webhook brut HMAC (hors apiLimiter) -> Sync plan/sièges -> Garde requirePlan -> Relances J0/J3/J7."
+            height={600}
+          />
+        </div>
+
+        <div id="billing-guards" className="mt-6 text-xs sm:text-sm text-slate-600 space-y-2">
+          <p>
+            Toutes les opérations sensibles (<code className="font-mono">POST /billing/checkout</code>, <code className="font-mono">/seats</code>, <code className="font-mono">/portal</code>, <code className="font-mono">GET /invoices</code>, <code className="font-mono">POST /usage</code>) exigent <code className="font-mono">authorizeAdmin</code>. Le webhook <code className="font-mono">/api/v1/billing/webhook</code> est monté avant <code className="font-mono">apiLimiter</code> et <code className="font-mono">express.json()</code> pour préserver les octets bruts HMAC sans risque de HTTP 429.
+          </p>
+        </div>
+      </section>
+
+      {/* ==================================================================== */}
+      {/* SECTION 12 — Audit Sécurité & Matrice de Durcissement */}
+      {/* ==================================================================== */}
+      <section id="audit-durcissement" className="scroll-mt-24 liquid-glass rounded-3xl p-6 sm:p-8">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-9 h-9 rounded-xl bg-slate-950 text-white flex items-center justify-center font-bold text-sm">
+            12
+          </div>
+          <div>
+            <h2 className={`text-xl sm:text-2xl font-bold text-slate-950 ${highlightClass('Audit Sécurité & Matrice de Durcissement')}`}>
+              Audit Sécurité &amp; Correctifs Vérifiés
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Synthèse du durcissement post-audit couvert par la suite <code className="font-mono">security-audit-regression.test.ts</code>
+            </p>
+          </div>
+        </div>
+
+        <div id="audit-correctifs" className="mt-6 overflow-x-auto">
+          <table className="w-full text-left text-xs sm:text-sm border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200/80 bg-white/60 text-slate-700">
+                <th className="py-2.5 px-3 font-semibold">ID</th>
+                <th className="py-2.5 px-3 font-semibold">Risque corrigé</th>
+                <th className="py-2.5 px-3 font-semibold">Protection active</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200/60 text-slate-600">
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">C1</td>
+                <td className="py-2 px-3">Désactivation globale cross-tenant</td>
+                <td className="py-2 px-3"><code className="font-mono text-xs">UserService.toggleUserStatus</code> interdit la désactivation globale d’un utilisateur multi-workspaces.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">C2</td>
+                <td className="py-2 px-3">Fuite / empoisonnement Idempotency-Key</td>
+                <td className="py-2 px-3">Clés cloisonnées par <code className="font-mono text-xs">(userId, orgId, key)</code>, verrou <code className="font-mono text-xs">inFlight</code> 409, aucun cache sur 401/403.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">C3</td>
+                <td className="py-2 px-3">SSRF Webhooks &amp; secrets exposés</td>
+                <td className="py-2 px-3"><code className="font-mono text-xs">ssrfGuard.ts</code> (IP/DNS/redirect:error), masquage des secrets sur GET, suppression des secrets dans <code className="font-mono text-xs">jobs</code>.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">C4</td>
+                <td className="py-2 px-3">Contournement OAuth State CSRF</td>
+                <td className="py-2 px-3">Vérification fail-closed <code className="font-mono text-xs">timingSafeEqual</code> + <code className="font-mono text-xs">mfa_token</code> en cookie <code className="font-mono text-xs">httpOnly</code>.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">C5</td>
+                <td className="py-2 px-3">Escalade sièges gratuits &amp; RBAC manquant</td>
+                <td className="py-2 px-3"><code className="font-mono text-xs">authorizeAdmin</code> ajouté sur Billing, Webhooks et API Keys (+ validation Zod).</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">C6</td>
+                <td className="py-2 px-3">Rejeu de challenge WebAuthn Passkey</td>
+                <td className="py-2 px-3">Store serveur à usage unique (TTL 5 min) + vérification <code className="font-mono text-xs">user.isLocked()</code>.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">H1</td>
+                <td className="py-2 px-3">Contournement CSRF par query-string (<code>.includes()</code>)</td>
+                <td className="py-2 px-3">Liste blanche stricte par chemin exact + <code className="font-mono text-xs">timingSafeEqual</code> + rejet des headers tableaux.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">H2</td>
+                <td className="py-2 px-3">RGPD &amp; Audit/Outbox limités à SQLite</td>
+                <td className="py-2 px-3">Parité PostgreSQL (<code className="font-mono text-xs">pgExecutor</code>) sur <code className="font-mono text-xs">audit.ts</code> et <code className="font-mono text-xs">ProfileService.ts</code> + masquage PII stdout.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">H3</td>
+                <td className="py-2 px-3">Échec silencieux de <code className="font-mono text-xs">require('./redis')</code> en ESM</td>
+                <td className="py-2 px-3">Import ESM statique <code className="font-mono text-xs">getRedisClient</code> dans <code className="font-mono text-xs">observability.ts</code>.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">H4</td>
+                <td className="py-2 px-3">Path traversal interne &amp; <code className="font-mono text-xs">/uploads</code> non durci</td>
+                <td className="py-2 px-3">Confinement strict <code className="font-mono text-xs">path.resolve</code> + headers <code className="font-mono text-xs">nosniff</code> et <code className="font-mono text-xs">Content-Disposition: attachment</code>.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">H5</td>
+                <td className="py-2 px-3">Email GitHub non vérifié &amp; liaison OAuth avant 2FA</td>
+                <td className="py-2 px-3">Vérification obligatoire via <code className="font-mono text-xs">/user/emails</code> et liaison OAuth différée après validation 2FA.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">H6–H8</td>
+                <td className="py-2 px-3">Webhooks Stripe limités, UI 2FA absente, races Refresh/MFA</td>
+                <td className="py-2 px-3">Webhooks Stripe montés avant <code className="font-mono text-xs">apiLimiter</code>, défi/paramètres 2FA complets, verrou <code className="font-mono text-xs">activeRefreshes</code> &amp; MFA usage unique.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-mono font-semibold text-slate-950">M3–M6</td>
+                <td className="py-2 px-3">TOTP UTF-8, codes 32-bit, limiters Redis, Ops/CI</td>
+                <td className="py-2 px-3">TOTP ASCII strict <code className="font-mono text-xs">/^\d&#123;6&#125;$/</code>, codes 80-bit, <code className="font-mono text-xs">RedisStore</code>, <code className="font-mono text-xs">JWT_SECRET &gt;= 32</code>, <code className="font-mono text-xs">pg_advisory_lock</code>, 404 JSON, <code className="font-mono text-xs">/api/v1/health/live</code> &amp; build CI.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="audit-verification" className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="liquid-glass-pill rounded-2xl p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">TypeScript &amp; Build</div>
+            <div className="mt-1 text-base font-bold text-slate-950">tsc --noEmit · 0 erreurs</div>
+            <p className="mt-1 text-xs text-slate-600">SPA Vite + bundle serveur esbuild vérifiés automatiquement en CI GitHub Actions.</p>
+          </div>
+          <div className="liquid-glass-pill rounded-2xl p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Tests Automatisés</div>
+            <div className="mt-1 text-base font-bold text-slate-950">47 Suites · 283 Tests OK</div>
+            <p className="mt-1 text-xs text-slate-600">Inclut <code className="font-mono">tenancy-guard.test.ts</code> et <code className="font-mono">security-audit-regression.test.ts</code>.</p>
+          </div>
+          <div className="liquid-glass-pill rounded-2xl p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Docker &amp; Santé</div>
+            <div className="mt-1 text-base font-bold text-slate-950">Multi-Stage Non-Root</div>
+            <p className="mt-1 text-xs text-slate-600"><code className="font-mono">HEALTHCHECK</code> sur <code className="font-mono">/api/v1/health/live</code> et migrations verrouillées PostgreSQL.</p>
+          </div>
+        </div>
+
+        <div className="mt-8 pt-6 border-t border-slate-200/70 text-center text-xs text-slate-500">
+          — Clean Architecture · Audit Sécurité Vérifié (47 Suites · 283 Tests OK) —
+        </div>
+      </section>
+
+      {/* ==================================================================== */}
+      {/* SECTION 13 — Outils Boilerplate CLI & Architecture Liquid Glass */}
+      {/* ==================================================================== */}
+      <section id="boilerplate-cli" className="scroll-mt-24 liquid-glass-panel rounded-3xl p-6 sm:p-8">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-9 h-9 rounded-xl bg-slate-950 text-white flex items-center justify-center font-bold text-sm">
+            13
+          </div>
+          <div>
+            <h2 className={`text-xl sm:text-2xl font-bold text-slate-950 ${highlightClass('Outils Boilerplate CLI & Liquid Glass')}`}>
+              Outils Boilerplate CLI &amp; Architecture Liquid Glass
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Scripts prêts à l’emploi (<code>seed</code>, <code>doctor</code>, <code>db:reset</code>, <code>gen:feature</code>), comptes démo et UI hybride Vaso
+            </p>
+          </div>
+        </div>
+
+        <div id="cli-scripts" className="mt-5">
+          <CodeBlock
+            language="bash"
+            filename="Commandes Boilerplate SaaS"
+            code={`npm run doctor               # Audit complet : Node, .env, JWT_SECRET, 14 migrations, Redis, Stripe, Archify
+npm run seed                 # Crée Acme Demo Workspace (Pro, 10 seats) + comptes Admin & Member
+npm run db:reset             # Réinitialise SQLite local + re-seed (bloqué en production)
+npm run gen:feature Product  # Génère une tranche verticale Clean Architecture complète (avec org_id)
+npm run tunnel               # Partage instantané HTTPS via cloudflared tunnel --url http://localhost:40001`}
+          />
+        </div>
+
+        <div id="demo-accounts" className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+          <div className="liquid-glass-card rounded-2xl p-4">
+            <h3 className="font-bold text-slate-950 mb-1.5">Comptes Démo (après <code>npm run seed</code>)</h3>
+            <p className="font-mono text-xs text-slate-700">Admin  : admin@demo.local  /  Admin1234!</p>
+            <p className="font-mono text-xs text-slate-700 mt-1">Member : member@demo.local /  Member1234!</p>
+          </div>
+          <div className="liquid-glass-card rounded-2xl p-4">
+            <h3 className="font-bold text-slate-950 mb-1.5">UI Liquid Glass Hybride (Vaso + Bilingue AR/FR)</h3>
+            <p className="text-slate-600 leading-relaxed">
+              Lentille optique <code>huozhi/vaso</code> sur la barre flottante et les badges, surfaces verre multi-couches sans flash noir sur les grands panneaux, et support complet Arabe RTL (<code>29LT Azahar Display</code>).
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-8 pt-6 border-t border-slate-200/70 text-center text-xs text-slate-500">
+          — Clean Architecture · Documentation Unifiée Bilingue (13 Sections · 6 Diagrammes Archify 3.3) — Fait avec passion par Yahia Naim
         </div>
       </section>
     </div>

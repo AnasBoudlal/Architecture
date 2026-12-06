@@ -1,26 +1,28 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { RedisStore } from 'rate-limit-redis';
 import { AuthController } from '../controllers/AuthController';
-import { AuthService } from '../../domain/services/AuthService';
 import { OAuthService } from '../../domain/services/OAuthService';
 import { DefaultOAuthProviderClient } from '../../infrastructure/oauth/OAuthProviderClient';
+import { audit } from '../../infrastructure/audit';
+import { getRedisClient } from '../../infrastructure/redis';
 import {
   userRepository,
   orgRepository,
   billingRepository,
-  tokenStore,
   membershipRepository,
   twoFactorRepository,
-  totpService,
   jobQueue,
   oauthAccountRepository,
   tokenService,
   passkeyRepository,
+  sharedAuthService,
 } from '../../infrastructure/repositories/SharedUserRepository';
 import { PasskeyService } from '../../domain/services/PasskeyService';
 import { PasskeyController } from '../controllers/PasskeyController';
 import { authenticate } from '../middleware/authenticate';
 import { createRequireActiveUser } from '../middleware/requireActiveUser';
+import { resolveTenant } from '../middleware/resolveTenant';
 import { loginAccountLimiter } from '../middleware/loginAccountLimiter';
 import {
   APP_URL,
@@ -32,9 +34,11 @@ import {
   RP_ID,
   RP_ORIGIN,
   CORS_ORIGINS,
+  IS_TEST,
 } from '../../config/index';
 
 const router = Router();
+const redisClient = getRedisClient();
 
 // IP-level throttle: 5 auth attempts / 15 min per IP (brute-force floor).
 // Credential endpoints ALSO carry `loginAccountLimiter` (per-account bucket)
@@ -46,6 +50,12 @@ const authLimiter = rateLimit({
   message: 'Too many auth attempts, please try again after 15 minutes',
   standardHeaders: true,
   legacyHeaders: false,
+  store: redisClient
+    ? new RedisStore({
+        sendCommand: (...args: string[]) => redisClient.call(args[0] || '', ...args.slice(1)) as any,
+        prefix: 'rl:auth:',
+      })
+    : undefined,
 });
 
 // SIGNUP ABUSE THROTTLE (separate, stricter): registration mints a whole
@@ -59,20 +69,16 @@ const registerLimiter = rateLimit({
   message: 'Too many accounts created from this IP, please try again later',
   standardHeaders: true,
   legacyHeaders: false,
+  store: redisClient
+    ? new RedisStore({
+        sendCommand: (...args: string[]) => redisClient.call(args[0] || '', ...args.slice(1)) as any,
+        prefix: 'rl:register:',
+      })
+    : undefined,
 });
 
-// Session + single-use flows need the full port set (users, orgs,
-// subscriptions, tokens). Wired once here — the composition root for auth.
-const authService = new AuthService(
-  userRepository,
-  orgRepository,
-  billingRepository,
-  tokenStore,
-  undefined,
-  membershipRepository,
-  twoFactorRepository,
-  totpService
-);
+// Session + single-use flows reuse the shared fully-wired AuthService from composition root.
+const authService = sharedAuthService;
 
 const oauthProviderClient = new DefaultOAuthProviderClient(
   GOOGLE_CLIENT_ID,
@@ -95,7 +101,9 @@ const oauthService = new OAuthService(
     appUrl: APP_URL,
     googleClientId: GOOGLE_CLIENT_ID,
     githubClientId: GITHUB_CLIENT_ID,
-  }
+    allowDevMock: IS_TEST,
+  },
+  audit
 );
 
 const requireActiveUser = createRequireActiveUser(userRepository);
@@ -119,8 +127,8 @@ router.post('/register', registerLimiter, authController.register);
 router.post('/login', authLimiter, loginAccountLimiter, authController.login);
 router.post('/refresh', authController.refresh);
 router.post('/logout', authController.logout);
-// `me` is liveness-checked so deleted/deactivated accounts can't poll it.
-router.get('/me', authenticate, requireActiveUser, authController.me);
+// `me` is liveness-checked + tenant-resolved so workspace switches reflect live membership role.
+router.get('/me', authenticate, requireActiveUser, resolveTenant, authController.me);
 
 // OAuth 2.0 / OIDC (Google & GitHub)
 router.get('/oauth/:provider/url', authController.getOAuthUrl);

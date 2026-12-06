@@ -93,13 +93,12 @@ const apiLimiter = rateLimit({
     : undefined,
 });
 
-app.use('/api', apiLimiter);
-
-// Stripe webhook FIRST: signature verification needs the RAW body bytes, so
-// this route mounts `express.raw()` BEFORE the global `express.json()` below
-// (a parsed body would break the HMAC). See billingRoutes for the handler.
+// Stripe webhook FIRST (before global apiLimiter and express.json):
+// signature verification needs RAW body bytes and Stripe retries must not be IP-throttled.
 app.use('/api/billing/webhook', express.raw({ type: 'application/json' }), billingWebhook);
 app.use('/api/v1/billing/webhook', express.raw({ type: 'application/json' }), billingWebhook);
+
+app.use('/api', apiLimiter);
 
 app.use(express.json());
 app.use(cookieParser());
@@ -112,11 +111,28 @@ app.use(metricsMiddleware);
 // deployments from `CORS_ORIGIN=a.com,b.com` actually match each entry.
 app.use(cors({ origin: CORS_ORIGINS, credentials: true }));
 
-app.use(helmet({
-  contentSecurityPolicy: IS_PROD,
-}));
+app.use(
+  helmet({
+    contentSecurityPolicy: IS_PROD
+      ? {
+          directives: {
+            defaultSrc: ["'self'"],
+            scriptSrc: ["'self'"],
+            styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+            fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+            imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+            connectSrc: ["'self'", 'https:'],
+            frameSrc: ["'self'"],
+            frameAncestors: ["'self'"],
+            objectSrc: ["'none'"],
+            baseUri: ["'self'"],
+          },
+        }
+      : false,
+  })
+);
 
-app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+app.use(morgan(IS_PROD ? 'combined' : 'dev'));
 
 if (!IS_PROD) {
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
@@ -177,9 +193,10 @@ const readyHealthHandler = async (_req: express.Request, res: express.Response) 
       timestamp: new Date().toISOString(),
     });
   } catch (err: any) {
+    logger.error('[health] readiness check failed', { error: err?.message });
     res.status(503).json({
       status: 'unhealthy',
-      error: err.message,
+      error: IS_PROD ? 'Service dependency unavailable' : err.message,
       timestamp: new Date().toISOString(),
     });
   }
@@ -217,12 +234,61 @@ const legacyApiShim: express.RequestHandler = (_req, res, next) => {
 
 app.use('/api', legacyApiShim, v1Router);
 
-// Local uploads static serving (for LocalStorage in dev/test)
+// Explicit JSON 404 for unmatched API endpoints (never fall through to HTML SPA or Express default HTML)
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'Not Found', message: 'API endpoint not found' });
+});
+
+// Local uploads static serving (dev/test LocalStorage — authenticated + hardened against stored XSS)
 const uploadsDir = path.resolve(process.cwd(), 'data', 'uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
-app.use('/uploads', express.static(uploadsDir));
+app.use(
+  '/uploads',
+  authenticate,
+  requireActiveUserOps,
+  (req, res, next) => {
+    // Enforce workspace isolation when files are stored under /uploads/orgs/:orgId/*
+    const authedUser = (req as express.Request & { user?: { orgId?: string } }).user;
+    const orgMatch = /^\/orgs\/([^/]+)\//.exec(req.path);
+    if (orgMatch && authedUser?.orgId && orgMatch[1] !== authedUser.orgId) {
+      res.status(403).json({ error: 'Forbidden', message: 'Cannot access files belonging to another workspace' });
+      return;
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', 'attachment');
+    next();
+  },
+  express.static(uploadsDir, { dotfiles: 'deny' })
+);
+
+// Interactive Archify diagrams & self-hosted fonts (served statically in both dev & prod)
+const publicDiagramsDir = path.resolve(process.cwd(), 'public', 'diagrams');
+if (fs.existsSync(publicDiagramsDir)) {
+  app.use(
+    '/diagrams',
+    (_req, res, next) => {
+      if (IS_PROD) {
+        // Scoped CSP for self-contained Archify v3.3.2 interactive SVG viewer HTML files only
+        res.setHeader(
+          'Content-Security-Policy',
+          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; frame-ancestors 'self'; object-src 'none'"
+        );
+      }
+      next();
+    },
+    express.static(publicDiagramsDir)
+  );
+}
+const publicFontsDir = path.resolve(process.cwd(), 'public', 'fonts');
+if (fs.existsSync(publicFontsDir)) {
+  app.use('/fonts', express.static(publicFontsDir, { maxAge: '30d' }));
+}
+// Unified documentation redirect: keep /docs as the single source of truth
+app.get(['/documentation', '/documentation/*'], (_req, res) => {
+  res.redirect(302, '/docs');
+});
 
 // PRODUCTION LIFECYCLE: `npm run build` emits the Vite SPA into `dist/`.
 // Serve it here (with SPA fallback) so one process hosts API + frontend.

@@ -5,6 +5,7 @@ import { validatePassword } from '../lib/password';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/errors';
+import { LiquidGlass } from '@/components/ui/liquid-glass';
 
 // Deep link from invite emails: /invite?token=… (public — the token IS the
 // credential; single-use, 7d expiry, enforced server-side).
@@ -43,21 +44,21 @@ export function InvitePage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-200 w-full max-w-md text-center">
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <LiquidGlass variant="panel" radius={30} className="p-8 rounded-[30px] w-full max-w-md text-center">
           <h1 className="text-xl font-bold text-black">Invalid invite link</h1>
-          <p className="text-gray-500 mt-2 text-sm">This link is missing its token. Check your email for the full URL.</p>
+          <p className="text-gray-600 mt-2 text-sm">This link is missing its token. Check your email for the full URL.</p>
           <Link to="/login" className="text-black font-medium hover:underline text-sm mt-4 inline-block">
             Back to sign in
           </Link>
-        </div>
+        </LiquidGlass>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-200 w-full max-w-md">
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <LiquidGlass variant="panel" radius={30} className="p-8 rounded-[30px] w-full max-w-md">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold text-black">Accept your invite</h1>
           <p className="text-gray-500 mt-2">Set your name and password to join the workspace</p>
@@ -113,7 +114,7 @@ export function InvitePage() {
             Join workspace
           </button>
         </form>
-      </div>
+      </LiquidGlass>
     </div>
   );
 }

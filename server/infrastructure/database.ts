@@ -16,10 +16,11 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
+import { IS_TEST, DB_PATH as CONFIG_DB_PATH } from '../config/index';
 
 function resolvePath(): string {
-  if (process.env.NODE_ENV === 'test') return ':memory:';
-  if (process.env.DB_PATH) return path.resolve(process.env.DB_PATH);
+  if (IS_TEST) return ':memory:';
+  if (CONFIG_DB_PATH) return path.resolve(CONFIG_DB_PATH);
   return path.resolve(process.cwd(), 'data', 'app.db');
 }
 

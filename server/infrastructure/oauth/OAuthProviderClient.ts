@@ -1,14 +1,7 @@
-export interface OAuthProfile {
-  provider: 'google' | 'github' | string;
-  providerSub: string;
-  email: string;
-  name: string;
-  emailVerified: boolean;
-}
+import { IS_TEST } from '../../config/index';
+import { IOAuthProviderClient, OAuthProfile } from '../../domain/interfaces/IOAuthProviderClient';
 
-export interface IOAuthProviderClient {
-  exchangeCode(provider: string, code: string, redirectUri: string): Promise<OAuthProfile>;
-}
+export type { IOAuthProviderClient, OAuthProfile };
 
 export class DefaultOAuthProviderClient implements IOAuthProviderClient {
   constructor(
@@ -22,7 +15,7 @@ export class DefaultOAuthProviderClient implements IOAuthProviderClient {
     const prov = provider.toLowerCase();
 
     // Automated test mock exchange (unit/integration tests only)
-    if (process.env.NODE_ENV === 'test' && (code.startsWith('dev_mock_') || code.startsWith('mock_'))) {
+    if (IS_TEST && (code.startsWith('dev_mock_') || code.startsWith('mock_'))) {
       if (prov === 'google') {
         return {
           provider: 'google',
@@ -137,31 +130,28 @@ export class DefaultOAuthProviderClient implements IOAuthProviderClient {
 
     const userData = await userRes.json() as { id: number | string; name?: string; login: string; email?: string };
 
-    let email = userData.email;
+    let email: string | undefined;
     let emailVerified = false;
 
-    if (!email) {
-      const emailRes = await fetch('https://api.github.com/user/emails', {
-        headers: {
-          Authorization: `Bearer ${tokenData.access_token}`,
-          'User-Agent': 'CleanArchitecture-SaaS',
-          Accept: 'application/vnd.github.v3+json',
-        },
-      });
+    // Always verify email ownership via /user/emails rather than trusting public profile email
+    const emailRes = await fetch('https://api.github.com/user/emails', {
+      headers: {
+        Authorization: `Bearer ${tokenData.access_token}`,
+        'User-Agent': 'CleanArchitecture-SaaS',
+        Accept: 'application/vnd.github.v3+json',
+      },
+    });
 
-      if (emailRes.ok) {
-        const emails = await emailRes.json() as Array<{ email: string; primary: boolean; verified: boolean }>;
-        const primary = emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified) || emails[0];
-        if (primary) {
-          email = primary.email;
-          emailVerified = primary.verified;
-        }
+    if (emailRes.ok) {
+      const emails = await emailRes.json() as Array<{ email: string; primary: boolean; verified: boolean }>;
+      const primary = emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified);
+      if (primary) {
+        email = primary.email;
+        emailVerified = Boolean(primary.verified);
       }
-    } else {
-      emailVerified = true;
     }
 
-    if (!email) {
+    if (!email || !emailVerified) {
       throw new Error('No verified email found on GitHub account');
     }
 

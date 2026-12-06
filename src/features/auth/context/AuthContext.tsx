@@ -1,11 +1,18 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { authApi, AuthUser } from '../api/authApi';
 import { apiClient, setActiveOrgId } from '@/lib/axios';
+
+export interface LoginOutcome {
+  mfaRequired?: boolean;
+  mfaToken?: string;
+}
 
 interface AuthContextType {
   user: AuthUser | null;
   setUser: (user: AuthUser | null) => void;
-  login: (email: string, password: string) => Promise<void>;
+  refreshUser: () => Promise<void>;
+  login: (email: string, password: string) => Promise<LoginOutcome>;
+  verify2Fa: (code: string, mfaToken?: string) => Promise<void>;
   register: (name: string, email: string, password: string, confirmPassword: string) => Promise<void>;
   acceptInvite: (token: string, password: string, confirmPassword: string, name?: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -17,6 +24,15 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const userData = await authApi.me();
+      setUser(userData);
+    } catch {
+      setUser(null);
+    }
+  }, []);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -32,13 +48,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkAuth();
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string): Promise<LoginOutcome> => {
     setActiveOrgId(null);
     const response = await authApi.login(email, password);
+    if (response.mfaRequired) {
+      return { mfaRequired: true, mfaToken: response.mfaToken };
+    }
     if (response.orgId) {
       setActiveOrgId(response.orgId);
     }
-    setUser({ id: response.id, name: response.name, email: response.email, role: response.role });
+    if (response.id && response.name && response.email && response.role) {
+      setUser({
+        id: response.id,
+        name: response.name,
+        email: response.email,
+        role: response.role,
+        orgId: response.orgId,
+      });
+    }
+    return { mfaRequired: false };
+  };
+
+  const verify2Fa = async (code: string, mfaToken?: string): Promise<void> => {
+    const response = await authApi.verify2Fa(code, mfaToken);
+    if (response.orgId) {
+      setActiveOrgId(response.orgId);
+    }
+    if (response.id && response.name && response.email && response.role) {
+      setUser({
+        id: response.id,
+        name: response.name,
+        email: response.email,
+        role: response.role,
+        orgId: response.orgId,
+      });
+    }
   };
 
   const register = async (name: string, email: string, password: string, confirmPassword: string) => {
@@ -47,7 +91,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (response.orgId) {
       setActiveOrgId(response.orgId);
     }
-    setUser({ id: response.id, name: response.name, email: response.email, role: response.role });
+    if (response.id && response.name && response.email && response.role) {
+      setUser({
+        id: response.id,
+        name: response.name,
+        email: response.email,
+        role: response.role,
+        orgId: response.orgId,
+      });
+    }
   };
 
   const acceptInvite = async (token: string, password: string, confirmPassword: string, name?: string) => {
@@ -56,7 +108,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (response.orgId) {
       setActiveOrgId(response.orgId);
     }
-    setUser({ id: response.id, name: response.name, email: response.email, role: response.role });
+    if (response.id && response.name && response.email && response.role) {
+      setUser({
+        id: response.id,
+        name: response.name,
+        email: response.email,
+        role: response.role,
+        orgId: response.orgId,
+      });
+    }
   };
 
   const logout = async () => {
@@ -70,7 +130,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, setUser, login, register, acceptInvite, logout, isLoading }}>
+    <AuthContext.Provider
+      value={{ user, setUser, refreshUser, login, verify2Fa, register, acceptInvite, logout, isLoading }}
+    >
       {children}
     </AuthContext.Provider>
   );

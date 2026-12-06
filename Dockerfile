@@ -30,5 +30,5 @@ COPY --from=build /srv/app/server/infrastructure/db/migrations ./migrations
 RUN mkdir -p /data && chown -R node:node /srv/app /data
 USER node
 EXPOSE 40001
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD node -e "fetch('http://127.0.0.1:40001/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD node -e "fetch('http://127.0.0.1:40001/api/v1/health/live').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
 CMD ["node", "dist-server/server.mjs"]

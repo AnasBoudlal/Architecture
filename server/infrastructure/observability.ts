@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { AsyncLocalStorage } from 'async_hooks';
 import * as Sentry from '@sentry/node';
-import { LOG_LEVEL, ERROR_WEBHOOK_URL, SENTRY_DSN, SENTRY_ENVIRONMENT } from '../config/index';
+import { LOG_LEVEL, ERROR_WEBHOOK_URL, SENTRY_DSN, SENTRY_ENVIRONMENT, NODE_ENV } from '../config/index';
+import { getRedisClient } from './redis';
 
 // ============================================================================
 // Observability: structured logs + request metrics + error reporting hook.
@@ -35,7 +36,7 @@ export function initSentry(dsn = SENTRY_DSN, environment = SENTRY_ENVIRONMENT): 
   try {
     Sentry.init({
       dsn,
-      environment: environment || process.env.NODE_ENV || 'development',
+      environment: environment || NODE_ENV || 'development',
       tracesSampleRate: 1.0,
       integrations: [],
     });
@@ -180,7 +181,7 @@ export function reportError(err: Error, ctx: Record<string, unknown> = {}): void
         Sentry.withScope((scope) => {
           if (traceId) scope.setTag('traceId', traceId);
           if (requestId) scope.setTag('requestId', requestId);
-          scope.setTag('node_env', SENTRY_ENVIRONMENT || process.env.NODE_ENV || 'development');
+          scope.setTag('node_env', SENTRY_ENVIRONMENT || NODE_ENV || 'development');
           if (ctx.url) scope.setExtra('url', String(ctx.url));
           if (ctx.method) scope.setExtra('method', String(ctx.method));
           const redacted = redactPII(mergedCtx);
@@ -232,8 +233,6 @@ export function metricsMiddleware(req: Request, res: Response, next: NextFunctio
 
     // Multi-instance distributed counters via Redis
     try {
-      // Lazy import / check to avoid circular dependencies
-      const { getRedisClient } = require('./redis');
       const redis = getRedisClient?.();
       if (redis) {
         const pipeline = redis.pipeline();
@@ -257,7 +256,6 @@ export function metricsMiddleware(req: Request, res: Response, next: NextFunctio
  */
 export async function getMetricsSnapshot(): Promise<Record<string, { count: number; errors: number; avgMs: number }>> {
   try {
-    const { getRedisClient } = require('./redis');
     const redis = getRedisClient?.();
     if (redis) {
       const [counts, errors, totalMs] = await Promise.all([

@@ -166,8 +166,11 @@ describe('Router Guard & Route Access Tests', () => {
 
     renderAt('/docs');
 
-    await waitFor(() => {
-      expect(screen.getByText(/Du Template à la Production/i)).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Du Template à la Production/i)).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
   });
 });

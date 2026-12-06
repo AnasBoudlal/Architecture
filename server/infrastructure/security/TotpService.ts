@@ -85,14 +85,17 @@ export class TotpService implements ITotpService {
   verifyToken(secret: string, token: string, window = 1): boolean {
     if (!token || typeof token !== 'string') return false;
     const cleanToken = token.trim();
-    if (cleanToken.length !== 6) return false;
+    // Enforce strict 6 ASCII digits to avoid UTF-8 byte-length mismatch in timingSafeEqual
+    if (!/^\d{6}$/.test(cleanToken)) return false;
 
     const now = Date.now();
     const stepMs = 30 * 1000;
+    const tokenBuf = Buffer.from(cleanToken, 'ascii');
 
     for (let i = -window; i <= window; i++) {
       const expected = this.generateTotpCode(secret, now + i * stepMs);
-      if (crypto.timingSafeEqual(Buffer.from(cleanToken), Buffer.from(expected))) {
+      const expectedBuf = Buffer.from(expected, 'ascii');
+      if (tokenBuf.length === expectedBuf.length && crypto.timingSafeEqual(tokenBuf, expectedBuf)) {
         return true;
       }
     }
@@ -105,8 +108,9 @@ export class TotpService implements ITotpService {
     const hashed: string[] = [];
 
     for (let i = 0; i < count; i++) {
-      const part1 = crypto.randomBytes(2).toString('hex').toUpperCase();
-      const part2 = crypto.randomBytes(2).toString('hex').toUpperCase();
+      // 80 bits of cryptographic entropy (5 bytes per half -> 10 hex chars each)
+      const part1 = crypto.randomBytes(5).toString('hex').toUpperCase();
+      const part2 = crypto.randomBytes(5).toString('hex').toUpperCase();
       const code = `${part1}-${part2}`;
       plain.push(code);
 
@@ -126,14 +130,29 @@ export class TotpService implements ITotpService {
     plain: string,
     hashedCodes: string[]
   ): { valid: boolean; remainingHashed: string[] } {
-    const targetHash = this.hashRecoveryCode(plain);
-    const index = hashedCodes.indexOf(targetHash);
-    if (index === -1) {
+    if (!plain || typeof plain !== 'string') {
+      return { valid: false, remainingHashed: hashedCodes };
+    }
+    const targetBuf = Buffer.from(this.hashRecoveryCode(plain), 'hex');
+    let matchIndex = -1;
+    for (let i = 0; i < hashedCodes.length; i++) {
+      const candidate = hashedCodes[i];
+      if (!candidate) continue;
+      try {
+        const candBuf = Buffer.from(candidate, 'hex');
+        if (candBuf.length === targetBuf.length && crypto.timingSafeEqual(candBuf, targetBuf)) {
+          matchIndex = i;
+        }
+      } catch {
+        // Ignore malformed stored hash
+      }
+    }
+    if (matchIndex === -1) {
       return { valid: false, remainingHashed: hashedCodes };
     }
 
     const remaining = [...hashedCodes];
-    remaining.splice(index, 1);
+    remaining.splice(matchIndex, 1);
     return { valid: true, remainingHashed: remaining };
   }
 }

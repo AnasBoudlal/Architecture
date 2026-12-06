@@ -153,9 +153,11 @@ describe('Billing: seats + metered + dunning integration', () => {
     expect(inviteRes.body.code).toBe('upgrade_required');
   });
 
-  it('allows updating seats directly via POST /api/v1/billing/seats', async () => {
+  it('allows updating seats directly via POST /api/v1/billing/seats for admins', async () => {
     const email = `admin.slider.${Date.now()}@example.com`;
     const reg = await authService.register('Slider Admin', email, 'Password123!');
+    reg.user.role = 'admin';
+    await userRepository.save(reg.user);
     const token = reg.tokens.access;
 
     const res = await request(app)
@@ -167,9 +169,11 @@ describe('Billing: seats + metered + dunning integration', () => {
     expect(res.body.seats).toBe(8);
   });
 
-  it('lists invoices and records metered usage', async () => {
+  it('lists invoices and records metered usage for admins', async () => {
     const email = `admin.metered.${Date.now()}@example.com`;
     const reg = await authService.register('Metered Admin', email, 'Password123!');
+    reg.user.role = 'admin';
+    await userRepository.save(reg.user);
     const token = reg.tokens.access;
 
     // Invoices list

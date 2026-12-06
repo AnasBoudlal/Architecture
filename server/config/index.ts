@@ -9,18 +9,24 @@
 
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
 export const IS_PROD = NODE_ENV === 'production';
+export const IS_TEST = NODE_ENV === 'test';
+export const DB_PATH = process.env.DB_PATH?.trim() || '';
+export const MIGRATIONS_DIR = process.env.MIGRATIONS_DIR?.trim() || '';
 
 // SECURITY: the JWT signing secret must never fall back to a hardcoded value
 // in production — a predictable secret lets anyone forge admin tokens.
 // Fail closed at boot instead of serving insecurely.
-if (IS_PROD && !process.env.JWT_SECRET) {
-  throw new Error('Missing required env var: JWT_SECRET (refusing to boot in production without it)');
+if (IS_PROD && (!process.env.JWT_SECRET || process.env.JWT_SECRET.trim().length < 32)) {
+  throw new Error('Missing or weak required env var: JWT_SECRET (must be at least 32 characters in production)');
 }
 // In dev/test a default keeps the starter runnable; tests override via
 // `vitest.config.ts` (`test.env.JWT_SECRET`).
 export const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-key-12345678901234567890';
 export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '30d';
 export const BCRYPT_ROUNDS = Number(process.env.BCRYPT_ROUNDS || 12);
+export function getBcryptRounds(): number {
+  return Number(process.env.BCRYPT_ROUNDS || 12);
+}
 
 // SESSION LIFECYCLE (SaaS auth): short-lived access JWT + long-lived opaque
 // refresh token (rotated server-side, revocable). A stolen access token is
@@ -67,7 +73,7 @@ export const STRIPE_PRICE_ENTERPRISE = process.env.STRIPE_PRICE_ENTERPRISE || ''
 // CORS allowlist. `.env` documents a comma-separated list, so split it here
 // into a real array — passing the raw string to `cors({ origin })` would only
 // ever match a single origin and silently reject the rest.
-export const CORS_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:4000')
+export const CORS_ORIGINS = (process.env.CORS_ORIGIN || APP_URL)
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -84,6 +90,10 @@ export const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 40001;
 // When unset, the application boots using local SQLite (better-sqlite3) for dev/test.
 // When set, the application connects to PostgreSQL for production multi-instance operation.
 export const DATABASE_URL = process.env.DATABASE_URL?.trim() || '';
+// PostgreSQL TLS verification: verify certificates by default in production.
+// Provide a custom CA bundle via `PG_SSL_CA`, or explicitly opt out only in controlled environments.
+export const PG_SSL_REJECT_UNAUTHORIZED = process.env.PG_SSL_REJECT_UNAUTHORIZED !== 'false';
+export const PG_SSL_CA = process.env.PG_SSL_CA?.trim() || '';
 
 // Redis URL for distributed rate limiting, queue locking, and telemetry.
 // When unset, in-memory fallbacks are used automatically.
@@ -113,7 +123,7 @@ export const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID?.trim() || '';
 export const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET?.trim() || '';
 
 // WebAuthn / FIDO2 Passkeys Relying Party Config
-export const RP_NAME = process.env.RP_NAME?.trim() || 'Nexora Architecture';
+export const RP_NAME = process.env.RP_NAME?.trim() || 'Clean Architecture';
 let defaultRpId = 'localhost';
 try {
   defaultRpId = new URL(APP_URL).hostname;
@@ -146,6 +156,8 @@ export default {
   PORT,
   IS_PROD,
   DATABASE_URL,
+  PG_SSL_REJECT_UNAUTHORIZED,
+  PG_SSL_CA,
   REDIS_URL,
   MAILER_DRIVER,
   RESEND_API_KEY,

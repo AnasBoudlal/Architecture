@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
+import { RedisStore } from 'rate-limit-redis';
 import { z } from 'zod';
 import { billingRepository, orgRepository, userRepository, membershipRepository, jobQueue } from '../../infrastructure/repositories/SharedUserRepository';
 import { BillingService } from '../../domain/services/BillingService';
@@ -7,9 +8,11 @@ import { Plan } from '../../domain/entities/Subscription';
 import { authenticate } from '../middleware/authenticate';
 import { createRequireActiveUser, ActiveUserRequest } from '../middleware/requireActiveUser';
 import { resolveTenant } from '../middleware/resolveTenant';
+import { authorizeAdmin } from '../middleware/authorize';
 import { ValidationException } from '../../domain/exceptions/ValidationException';
 import { audit } from '../../infrastructure/audit';
 import { logger } from '../../infrastructure/observability';
+import { getRedisClient } from '../../infrastructure/redis';
 import {
   APP_URL, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PRO, STRIPE_PRICE_ENTERPRISE,
 } from '../../config/index';
@@ -19,6 +22,7 @@ const router = Router();
 const requireActiveUser = createRequireActiveUser(userRepository);
 const billingService = new BillingService(billingRepository, orgRepository);
 const stripe = new StripeClient(STRIPE_SECRET_KEY);
+const redisClient = getRedisClient();
 
 const checkoutLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -26,6 +30,12 @@ const checkoutLimiter = rateLimit({
   message: 'Too many billing attempts, please try again later',
   standardHeaders: true,
   legacyHeaders: false,
+  store: redisClient
+    ? new RedisStore({
+        sendCommand: (...args: string[]) => redisClient.call(args[0] || '', ...args.slice(1)) as any,
+        prefix: 'rl:checkout:',
+      })
+    : undefined,
 });
 
 const CheckoutSchema = z.object({
@@ -71,8 +81,8 @@ router.get('/subscription', authenticate, requireActiveUser, resolveTenant, asyn
 });
 
 // Creates a Stripe Checkout Session for plan upgrade with quantity (seats). Fails EXPLICITLY (501)
-// when billing isn't configured — never a confusing 500.
-router.post('/checkout', authenticate, requireActiveUser, resolveTenant, checkoutLimiter, async (req: Request, res: Response, next: NextFunction) => {
+// when billing isn't configured — never a confusing 500. Admin-only.
+router.post('/checkout', authenticate, requireActiveUser, resolveTenant, authorizeAdmin, checkoutLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!stripe.enabled) {
       res.status(501).json({ message: 'Billing is not configured', code: 'billing_not_configured' });
@@ -109,11 +119,20 @@ const UpdateSeatsSchema = z.object({
   seats: z.number().int().min(1).max(1000),
 });
 
-router.post('/seats', authenticate, requireActiveUser, resolveTenant, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/seats', authenticate, requireActiveUser, resolveTenant, authorizeAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = UpdateSeatsSchema.safeParse(req.body);
     if (!parsed.success) throw new ValidationException('Invalid input data', parsed.error.format());
     const r = req as ActiveUserRequest;
+    const currentSub = await billingRepository.findByOrgId(r.tenant!.orgId);
+    // When live Stripe billing is enabled, prevent free-tier workspaces from bypassing Checkout for extra seats
+    if (stripe.enabled && currentSub?.plan === 'free' && parsed.data.seats > (currentSub.seats ?? 5)) {
+      res.status(403).json({
+        message: 'Upgrade to a paid plan via Checkout to add more seats',
+        code: 'upgrade_required',
+      });
+      return;
+    }
     const sub = await billingService.updateSeats(r.tenant!.orgId, parsed.data.seats);
     audit('billing.seats_updated', r.account!.id, { orgId: r.tenant!.orgId, seats: parsed.data.seats });
     const memberCount = await membershipRepository.countByOrg(r.tenant!.orgId);
@@ -123,8 +142,8 @@ router.post('/seats', authenticate, requireActiveUser, resolveTenant, async (req
   }
 });
 
-// Customer portal (self-serve cancel / payment-method update).
-router.post('/portal', authenticate, requireActiveUser, resolveTenant, checkoutLimiter, async (req: Request, res: Response, next: NextFunction) => {
+// Customer portal (self-serve cancel / payment-method update). Admin-only.
+router.post('/portal', authenticate, requireActiveUser, resolveTenant, authorizeAdmin, checkoutLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!stripe.enabled) {
       res.status(501).json({ message: 'Billing is not configured', code: 'billing_not_configured' });
@@ -143,8 +162,8 @@ router.post('/portal', authenticate, requireActiveUser, resolveTenant, checkoutL
   }
 });
 
-// List invoices for workspace
-router.get('/invoices', authenticate, requireActiveUser, resolveTenant, async (req: Request, res: Response, next: NextFunction) => {
+// List invoices for workspace (Admin-only)
+router.get('/invoices', authenticate, requireActiveUser, resolveTenant, authorizeAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const r = req as ActiveUserRequest;
     const sub = await billingRepository.findByOrgId(r.tenant!.orgId);
@@ -197,7 +216,7 @@ const RecordUsageSchema = z.object({
   idempotencyKey: z.string().max(255).optional(),
 });
 
-router.post('/usage', authenticate, requireActiveUser, resolveTenant, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/usage', authenticate, requireActiveUser, resolveTenant, authorizeAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = RecordUsageSchema.safeParse(req.body);
     if (!parsed.success) throw new ValidationException('Invalid input data', parsed.error.format());

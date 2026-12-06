@@ -9,6 +9,7 @@ import {
 import { authenticate } from '../middleware/authenticate';
 import { createRequireActiveUser } from '../middleware/requireActiveUser';
 import { resolveTenant } from '../middleware/resolveTenant';
+import { authorizeAdmin } from '../middleware/authorize';
 
 const router = Router();
 const webhookController = new WebhookController(
@@ -19,12 +20,12 @@ const webhookController = new WebhookController(
 
 const requireActiveUser = createRequireActiveUser(userRepository);
 
-router.get('/', authenticate, requireActiveUser, resolveTenant, webhookController.list);
-router.post('/', authenticate, requireActiveUser, resolveTenant, webhookController.create);
-router.get('/:id', authenticate, requireActiveUser, resolveTenant, webhookController.getById);
-router.delete('/:id', authenticate, requireActiveUser, resolveTenant, webhookController.delete);
-router.post('/:id/test', authenticate, requireActiveUser, resolveTenant, webhookController.testPing);
-router.get('/:id/deliveries', authenticate, requireActiveUser, resolveTenant, webhookController.listDeliveries);
-router.post('/deliveries/:deliveryId/replay', authenticate, requireActiveUser, resolveTenant, webhookController.replayDelivery);
+router.get('/', authenticate, requireActiveUser, resolveTenant, authorizeAdmin, webhookController.list);
+router.post('/', authenticate, requireActiveUser, resolveTenant, authorizeAdmin, webhookController.create);
+router.get('/:id', authenticate, requireActiveUser, resolveTenant, authorizeAdmin, webhookController.getById);
+router.delete('/:id', authenticate, requireActiveUser, resolveTenant, authorizeAdmin, webhookController.delete);
+router.post('/:id/test', authenticate, requireActiveUser, resolveTenant, authorizeAdmin, webhookController.testPing);
+router.get('/:id/deliveries', authenticate, requireActiveUser, resolveTenant, authorizeAdmin, webhookController.listDeliveries);
+router.post('/deliveries/:deliveryId/replay', authenticate, requireActiveUser, resolveTenant, authorizeAdmin, webhookController.replayDelivery);
 
 export { router as webhookRoutes };

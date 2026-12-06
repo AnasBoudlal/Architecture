@@ -1,10 +1,25 @@
 # Architecture Document
 
-**Project:** Nexora Clean Architecture SaaS Starter
-**Tech Stack:** React 19, Express 4, TypeScript, Vite, Tailwind CSS v4, Shadcn UI, TanStack Query, Zod, SQLite (better-sqlite3), Vitest
-**Architecture Pattern:** Clean Architecture + Hexagonal (Ports and Adapters), shared-schema multi-tenancy
+**Project:** Clean Architecture SaaS Starter
+**Tech Stack:** React 19 (Liquid Glass UI), Express 4, TypeScript (Strict), Vite, Tailwind CSS v4, Shadcn UI, TanStack Query, Zod, SQLite (better-sqlite3) / PostgreSQL (`pg`), Redis (`ioredis`), Vitest, Archify 3.3
+**Architecture Pattern:** Clean Architecture + Hexagonal (Ports and Adapters), shared-schema multi-tenancy with multi-workspace memberships
 
-> Last verified: 274 tests passing (46 files), `npm run lint` clean. If code and this doc disagree, the code wins — then fix the doc.
+> Last verified: **47 test suites / 283 tests passing** (`1` skipped, including `security-audit-regression.test.ts` & `tenancy-guard.test.ts`), `npm run lint` clean, `npm run build` clean. If code and this doc disagree, the code wins — then fix the doc.
+
+---
+
+## Interactive Architecture Diagrams (Archify 3.3)
+
+All architecture diagrams are authored as JSON IR files in `documentation/diagrams/source/*.json` and compiled into self-contained interactive HTML/SVG viewers in `public/diagrams/*.html` (also mirrored in `documentation/diagrams/` and embedded in the unified `/docs` documentation):
+
+| Diagram | Source IR | Interactive Viewer |
+|---|---|---|
+| Clean Architecture Layers & Hexagonal DI | `documentation/diagrams/source/clean-architecture-layers.json` | `/diagrams/clean-architecture-layers.html` |
+| Request & Security Middleware Pipeline | `documentation/diagrams/source/request-security-pipeline.json` | `/diagrams/request-security-pipeline.html` |
+| Auth, 2FA, OAuth & Passkeys Sequence | `documentation/diagrams/source/auth-session-flows.json` | `/diagrams/auth-session-flows.html` |
+| Multi-Tenant Data Model & 15 Migrations | `documentation/diagrams/source/multi-tenant-data-model.json` | `/diagrams/multi-tenant-data-model.html` |
+| Transactional Outbox, Queue & SSRF Webhooks | `documentation/diagrams/source/async-outbox-webhooks-queue.json` | `/diagrams/async-outbox-webhooks-queue.html` |
+| Stripe Billing, Seats & Dunning Lifecycle | `documentation/diagrams/source/billing-dunning-lifecycle.json` | `/diagrams/billing-dunning-lifecycle.html` |
 
 ---
 
@@ -12,37 +27,52 @@
 
 ```
 project-root/
-├── server.ts                        # Process entry: migrate() -> worker -> Vite/static -> listen
+├── server.ts                        # Process entry: migrate() -> worker/outbox -> Vite/static -> listen
 ├── server/
 │   ├── app.ts                       # Express composition root (middleware order = lifecycle)
-│   ├── config/index.ts              # ONLY place reading process.env (JWT, CORS, TTLs, URLs)
+│   ├── config/index.ts              # ONLY place reading process.env (JWT, CORS, TTLs, URLs, Redis, Stripe)
 │   ├── api/
-│   │   ├── controllers/             # AuthController, UserController, ProfileController
-│   │   ├── dtos/                    # Zod schemas (AuthDTO, UserDTO, ProfileDTO)
+│   │   ├── controllers/             # AuthController, UserController, ProfileController, BillingController,
+│   │   │                            # WorkspaceController, ApiKeyController, WebhookController,
+│   │   │                            # PasskeyController, AuditLogController
+│   │   ├── dtos/                    # Zod schemas (AuthDTO, UserDTO, ProfileDTO, ApiKeyDTO, WebhookDTO)
 │   │   ├── middleware/              # authenticate, requireActiveUser, resolveTenant,
 │   │   │                            # authorizeAdmin, requirePlan, requireVerified,
-│   │   │                            # loginAccountLimiter, errorHandler, requestId
-│   │   └── routes/                  # authRoutes, userRoutes, profileRoutes, billingRoutes
+│   │   │                            # csrf, idempotency, loginAccountLimiter, errorHandler, requestId
+│   │   └── routes/                  # authRoutes, userRoutes, profileRoutes, billingRoutes,
+│   │                                # workspaceRoutes, apiKeyRoutes, webhookRoutes, passkeyRoutes, auditRoutes
 │   ├── domain/
 │   │   ├── entities/                # User, Organization, Subscription (rules, no I/O)
-│   │   ├── interfaces/              # PORTS: IUserRepository, ITenant (orgs/subs/tokens)
+│   │   ├── interfaces/              # PORTS: IUserRepository, ITenant (orgs/subs/tokens), IPasswordHasher,
+│   │   │                            # ITokenService, IWebhookRepository, IApiKeyRepository, IPasskeyRepository
 │   │   ├── exceptions/              # AppError, BusinessException, ValidationException, NotFoundException
-│   │   └── services/                # AuthService, UserService, ProfileService (ports only)
+│   │   └── services/                # AuthService, UserService, ProfileService, BillingService,
+│   │                                # OAuthService, PasskeyService, WorkspaceService, ApiKeyService
 │   └── infrastructure/
-│       ├── database.ts              # better-sqlite3 handle (WAL, FK; :memory: in tests)
-│       ├── db/migrate.ts            # Idempotent runner + legacy users.json import
-│       ├── db/migrations/           # 001_init.sql (portable SQL, never edit applied files)
+│       ├── database.ts              # better-sqlite3 handle (WAL, FK; :memory: in tests) & pgExecutor
+│       ├── db/migrate.ts            # Idempotent SQLite runner + legacy users.json import
+│       ├── db/migratePg.ts          # Idempotent PostgreSQL runner with pg_advisory_lock
+│       ├── db/migrations/           # 001_init.sql .. 015_gdpr_compliance.sql (portable SQL, never edit applied)
 │       ├── repositories/            # Sqlite* adapters, SharedUserRepository (singletons),
 │       │                            # InMemory* (tests), Pg* adapters (Postgres)
-│       ├── mailer.ts                # Mailer port + LogMailer (data/outbox/)
-│       ├── queue.ts                 # SQLite job queue + worker (email.send, backoff, dead-letter)
-│       └── observability.ts         # JSON logger, metrics, error-report hook
+│       ├── security/                # TotpService (6-digit ASCII + 80-bit recovery), ssrfGuard (DNS/IP blocklist)
+│       ├── oauth/                   # OAuthProviderClient (Google & GitHub with verified email check)
+│       ├── webhooks/                # WebhookDispatcher (HMAC-SHA256 + SSRF guard + secret masking)
+│       ├── outbox/                  # OutboxRelay (atomic domain event -> job queue relay)
+│       ├── storage.ts               # LocalStorage (strict path.resolve containment) & S3Storage
+│       ├── audit.ts                 # SQLite/Postgres + file audit logging with stdout PII redaction
+│       ├── mailer.ts                # Mailer port + LogMailer (data/outbox/) + SMTP/Resend adapters
+│       ├── queue.ts                 # SQLite / BullMQ job queue + worker (email.send, webhooks, backoff, dead-letter)
+│       ├── redis.ts                 # Shared ioredis client for rate limiters, metrics & BullMQ
+│       └── observability.ts         # JSON logger, ESM Redis distributed metrics, Sentry & error-report hook
 ├── src/
-│   ├── router.tsx                   # Real routes + guards (/login, /billing, /invite, …)
-│   ├── components/                  # MainApp, Header, Footer, ui/*
-│   ├── features/                    # auth/, users/, profile/, billing/ (API + pages)
-│   ├── lib/                         # axios (+upgrade interceptor), react-query, errors, utils
+│   ├── router.tsx                   # Real routes + guards (/login, /billing, /workspaces, /api-keys, /docs, /invite, …)
+│   ├── components/                  # MainApp, Header, Footer, Forbidden403, ui/* (Liquid Glass design system)
+│   ├── features/                    # auth/, users/, profile/, billing/, workspaces/, api-keys/, admin-audit/, docs/
+│   ├── lib/                         # axios (+upgrade & 401 refresh interceptors), react-query, errors, utils
 │   └── main.tsx / App.tsx           # ThemeProvider -> AuthProvider -> RouterProvider
+├── documentation/                   # Archify diagrams/ & source/ JSON IR
+├── public/                          # Served static assets (/diagrams/*.html)
 ├── data/                            # RUNTIME, gitignored: app.db, outbox/, audit.log
 └── docs: ARCHITECTURE.md (this), CODE_REVIEW.md, AUDIT.md, FRONTEND_AUDIT.md, SAAS_KICKOFF.md, SAAS_SCENARIO.md, BILLING.md, JOBS_MESSAGING.md, USAGE.md
 ```
@@ -66,20 +96,23 @@ project-root/
                    │ calls (constructor-injected)
                    ▼
 ┌─────────────────────────────────────────────────┐
-│  Domain Services (Auth, User, Profile)          │
+│  Domain Services (Auth, User, Profile, Billing, │
+│  OAuth, Passkey, Workspace, ApiKey)             │
 │  Business rules + lifecycle. Imports PORTS only │
 └──────────────────┬──────────────────────────────┘
                    │ uses
                    ▼
 ┌─────────────────────────────────────────────────┐
 │  Ports (IUserRepository, org/sub/token ports,   │
-│  Mailer) implemented by Infrastructure          │
+│  Mailer, Storage, Webhook, ApiKey, Passkey)     │
+│  implemented by Infrastructure                  │
 └──────────────────┬──────────────────────────────┘
                    │ adapters
                    ▼
 ┌─────────────────────────────────────────────────┐
-│  Infrastructure (SQLite, job queue, outbox,     │
-│  audit log, metrics). Wired in ONE place:       │
+│  Infrastructure (SQLite/Postgres, Redis, queue, │
+│  outbox, webhooks, ssrfGuard, audit, metrics).  │
+│  Wired in ONE place:                            │
 │  SharedUserRepository + server.ts + app.ts      │
 └─────────────────────────────────────────────────┘
 ```
@@ -88,25 +121,34 @@ project-root/
 
 ---
 
-## Multi-Tenancy (shared schema)
+## Multi-Tenancy (shared schema & multi-workspaces)
 
-- Every user has exactly one `orgId` (workspace). Identity (email) is **global** so login needs no tenant hint; data access is **org-scoped** (`findAllByOrg`, `findByEmailAndOrg`).
+- Identity (email) is **global** so login needs no tenant hint; data access is **org-scoped** (`findAllByOrg`, `findByEmailAndOrg`).
+- Users have a primary `orgId` and can belong to multiple workspaces via `memberships(user_id, org_id, role)`.
 - Registration bootstraps a personal org + `free/trialing` subscription row. Invites join the inviter's org.
-- `resolveTenant` binds `req.tenant` from the DB-hydrated account (never from the JWT claim alone); a claim/DB mismatch means a stale token -> 401.
+- `resolveTenant` binds `req.tenant` from the DB-hydrated account and verifies `X-Organization-Id` / `active_org_id` against live memberships (never trusting JWT claims or client headers blindly); `GET /api/v1/auth/me` also runs `resolveTenant` so the active workspace role stays synchronized.
+- Cross-tenant safeguard: `UserService.toggleUserStatus` blocks global deactivation when the target user belongs to multiple workspaces (preventing one workspace admin from locking out a user across other organizations).
 - Rule for new features: **every tenant table gets `org_id`, every query scopes by it, tenant comes from `req.tenant`, never from client input.**
 
-## Session Lifecycle
+## Session Lifecycle, 2FA, OAuth & Passkeys
 
 - Login/register/accept-invite mint a pair: short-lived access JWT (`ACCESS_TOKEN_TTL`, default `15m`, `access` cookie) + opaque refresh token (default 30d, stored **hashed**, `refresh` cookie).
-- `POST /api/auth/refresh` rotates: old row revoked + linked to replacement. Replaying a rotated token = theft signal -> **whole chain revoked**.
+- `POST /api/v1/auth/refresh` rotates with an in-flight guard (`activeRefreshes`): old row revoked + linked to replacement. Replaying a rotated token = theft signal -> **whole chain revoked**.
 - Password reset / password change revokes all refresh sessions. Access JWTs are stateless and live ≤ TTL (accepted tradeoff, documented in code).
 - Account states enforced at two levels: issuance (`AuthService`: active? locked?) and per-request (`requireActiveUser`: exists? active?).
+- **2FA / TOTP (`/api/v1/auth/2fa/*`)**: strict `/^\d{6}$/` ASCII check, timing-safe comparison, 80-bit recovery codes, single-use `mfaToken` tracking, failed-attempt lockout in `verify2Fa`, and full frontend Login challenge + Profile Settings management UI.
+- **OAuth 2.0 / OIDC (Google & GitHub)**: fail-closed `crypto.timingSafeEqual` `oauth_state` CSRF check; GitHub always verifies email via `/user/emails` (`verified === true`); MFA redirect delivers `mfa_token` in a short-lived `httpOnly` cookie (never URL query params); new `oauth_accounts` linking is deferred until after 2FA verification.
+- **FIDO2 / WebAuthn Passkeys**: server-side single-use TTL `challengeStore` (blocks replay of synced passkeys with `signCount = 0`), account lockout check, and `req.body.email ?? req.query.email` support.
 
 ## Request Lifecycle (middleware order in `app.ts`)
 
 ```
-trust proxy (validated at boot) -> rate limit (/api) -> json/cookies -> requestId -> metrics
-  -> cors -> helmet -> morgan -> swagger (dev only) -> legacy API sunset shim -> routes -> errorHandler
+trust proxy (validated at boot) -> Stripe raw-body webhook (before apiLimiter & express.json)
+  -> rate limit (/api, RedisStore when REDIS_URL set) -> json/cookies -> requestId -> metrics
+  -> cors -> helmet -> morgan -> CSRF double-submit (exact pathname allowlist + timingSafeEqual)
+  -> scoped idempotency (userId + orgId + key + in-flight 409 lock) -> swagger (dev only)
+  -> legacy API sunset shim -> static /diagrams & /documentation & hardened /uploads
+  -> routes -> JSON 404 (/api/*) -> errorHandler
 Route chain: authenticate (401) -> requireActiveUser (401/403)
   -> resolveTenant -> authorizeAdmin (403) / requirePlan (403+upgrade_required)
   -> controller -> service -> port -> adapter
@@ -114,53 +156,63 @@ Route chain: authenticate (401) -> requireActiveUser (401/403)
 
 ## Routes
 
-### Auth (`/api/auth`)
+### Auth (`/api/v1/auth` + legacy `/api/auth`)
 | Method | Path | Guards | Notes |
 |--------|------|--------|-------|
-| POST | /register | 3/hour per IP | Creates user + org + sub; sets session; enqueues verify email |
-| POST | /login | 5/15m per IP + 10/15m per account | Lockout-aware; sets session |
-| POST | /refresh | — | Rotates pair; reuse detected |
+| POST | /register | 3/hour per IP (Redis-backed) | Creates user + org + sub; sets session; enqueues verify email |
+| POST | /login | 5/15m per IP + 10/15m per account | Lockout-aware; returns `mfaRequired` if 2FA enabled; sets session |
+| POST | /refresh | — | Rotates pair with in-flight guard; reuse theft detection |
 | POST | /logout | — | Revokes refresh; clears cookies |
-| GET | /me | auth + active | Liveness-checked profile |
+| GET | /me | auth + active + tenant | Liveness-checked profile with active workspace role |
 | POST | /verify-request | ip limiter | Always 200 (no enumeration) |
 | GET | /verify?token= | — | Single-use, 24h |
 | POST | /password-reset-request | ip limiter | Always 200 |
 | POST | /password-reset | ip limiter | Kills all sessions |
 | POST | /invite-accept | ip limiter | Sets password, verifies, auto-login |
+| POST | /2fa/setup · /2fa/enable · /2fa/verify · /2fa/disable | auth (verify uses mfaToken/cookie) | TOTP secret/QR, 80-bit recovery codes, single-use MFA token |
+| GET | /oauth/:provider · /oauth/:provider/callback | fail-closed CSRF state | Google & GitHub OAuth 2.0 + `httpOnly` MFA handoff |
+| POST | /passkey/register/* · /passkey/login/* | server-side single-use challenge | FIDO2 / WebAuthn passkeys |
 
-### Users (`/api/users`, all: auth + active + tenant + **admin**)
+### Users (`/api/v1/users`, all: auth + active + tenant + **admin**)
 | Method | Path | Notes |
 |--------|------|-------|
 | POST | / | Invite into caller's org; emails single-use 7d link |
 | GET | / | Tenant-scoped list (PII: admin-only) |
-| PATCH | /:id/status | Toggle active (session kill is immediate via `requireActiveUser`) |
+| PATCH | /:id/status | Toggle active (blocks global deactivation of multi-workspace users) |
 | DELETE | /:id | Deletes user (refresh rows cascade) |
 
-### Profile (`/api/profile`, all: auth + active + tenant)
-`GET /` read · `PUT /` update name/email · `PUT /password` change (revokes others, re-mints caller) · `DELETE /` delete own account.
+### Workspaces, API Keys, Webhooks & Audit (`/api/v1/*`)
+- **Workspaces (`/api/v1/workspaces`)**: list/create workspaces, switch active workspace (`active_org_id` cookie + `X-Organization-Id` header), manage members.
+- **API Keys (`/api/v1/api-keys`, admin-only)**: Zod-validated creation (`CreateApiKeySchema`), `sk_live_` prefix shown once, SHA-256 hashed at rest, list & revoke.
+- **Webhooks (`/api/v1/webhooks`, admin-only)**: CRUD + test ping protected by `ssrfGuard.ts` + `redirect: 'error'`, signing secrets masked on GET (returned once at creation), secrets resolved at delivery time (never stored in `jobs` payload), HMAC-SHA256 signed delivery via Outbox + Queue.
+- **Admin Audit Logs (`/api/v1/admin/audit-logs`, admin-only)**: paginated query backed by SQLite or PostgreSQL (`audit_logs` table).
+
+### Profile & GDPR (`/api/v1/profile`, `/api/v1/me`, all: auth + active + tenant)
+- `GET /profile` read · `PUT /profile` update name/email · `PUT /profile/password` change (revokes others, re-mints caller) · `DELETE /profile` delete own account (clears cookies).
+- `GET /me/export` & `DELETE /me/purge`: GDPR data portability & right-to-erasure across SQLite and PostgreSQL (anonymizes audit trail PII and schedules 30-day hard purge).
 
 ### Billing / Ops
-`GET /api/billing/subscription` (tenant's row incl. `access`, `graceUntil`, `hasPaymentMethod`) · `POST /api/billing/checkout` (Stripe Checkout Session, 501 when unconfigured) · `POST /api/billing/portal` (customer portal) · `POST /api/billing/webhook` (raw-body HMAC, idempotent ledger, handles checkout/sync/cancel/payment_failed/succeeded) · `GET /api/metrics` (admin-only counters; per-process stats, requires Prometheus/StatsD for multi-instance) · `GET /api/health` (open).
+- `GET /api/v1/billing/subscription` (tenant's row incl. `access`, `graceUntil`, `hasPaymentMethod`) · `POST /api/v1/billing/checkout` (admin-only, Redis-limited Stripe Checkout Session, 501 when unconfigured) · `POST /api/v1/billing/seats` (admin-only; free-tier seat escalation blocked when live Stripe is enabled) · `POST /api/v1/billing/portal` (admin-only) · `GET /api/v1/billing/invoices` (admin-only) · `POST /api/v1/billing/usage` (admin-only) · `POST /api/v1/billing/webhook` (mounted before `apiLimiter`, raw-body HMAC, idempotent ledger, handles checkout/sync/cancel/payment_failed/succeeded + Day 0/3/7 dunning emails) · `GET /api/v1/metrics` (admin-only counters; Redis-distributed when `REDIS_URL` is configured) · `GET /api/v1/health` & `/api/v1/health/live` (open, sanitized 503 in prod).
 
 ## Data & Background Flows
 
-- **Migrations** run at boot before listen (`migrate()`), ledgered in `schema_migrations`. New change = new `NNN_*.sql`, portable SQL, never edit applied files.
-- **Jobs:** controllers `enqueue()` and return; worker (10s tick, `unref`'d, skipped in tests) leases due rows, exponential backoff, `dead` parking, 7d prune of `done`. Built-in `email.send` -> `Mailer` port (`LogMailer` to `data/outbox/` in dev).
-- **Audit:** `user.registered/verified/invited/invite_accepted/password_reset/deleted/account_deleted` to stdout + `data/audit.log` (best-effort).
-- **Observability:** JSON logs (`LOG_LEVEL`), per-route metrics, 5xx -> `reportError` (log + optional `ERROR_WEBHOOK_URL`). Observability metrics (`server/infrastructure/observability.ts` + `GET /api/metrics`) are per-process; horizontally scaled / multi-instance setups require Prometheus or StatsD for centralized aggregation. In single-instance setups, no behavior change occurs.
+- **Migrations** (`001_init.sql`–`015_gdpr_compliance.sql`) run at boot before listen (`migrate()` for SQLite; `migratePg()` with `pg_advisory_lock` for PostgreSQL), ledgered in `schema_migrations`. New change = new `NNN_*.sql`, portable SQL, never edit applied files.
+- **Transactional Outbox & Jobs:** Domain actions emit `outbox_events` atomically; `OutboxRelay` dispatches to `JobQueue` (SQLite atomic leases or Redis BullMQ); worker (10s tick, `unref`'d, skipped in tests) leases due rows, exponential backoff, `dead` parking, 7d prune of `done`, and automatic zombie reaper. Built-in `email.send` -> `Mailer` port (`LogMailer` to `data/outbox/` in dev) and `webhook.deliver` -> `WebhookDispatcher`.
+- **Audit:** `user.registered/verified/invited/invite_accepted/password_reset/deleted/account_deleted` and admin/security events persisted to SQLite/PostgreSQL + `data/audit.log` with PII redaction on stdout.
+- **Observability:** JSON logs (`LOG_LEVEL`), `AsyncLocalStorage` trace IDs, bounded route metrics (with static ESM `getRedisClient` for distributed aggregation when Redis is enabled), 5xx -> `reportError` (log + Sentry + optional `ERROR_WEBHOOK_URL`).
 
 ## Security Posture
 
-httpOnly session cookies · bcrypt hashes (`BCRYPT_ROUNDS` 10–14, default 12) · first-user-admin bootstrap (no role input) · 5-fail/15-min lockout + IP (5/15m) + per-account login (10/15m per normalized email via `RedisStore` prefix `rl:login:`; in-memory Map fallback when `REDIS_URL` is unset) + registration (3/hour/IP) throttles · single-use hashed tokens with sensible TTLs · Helmet + CORS allowlist · JWT fail-closed in prod · runtime DB/outbox gitignored · Swagger dev-only (`!IS_PROD` in `server/app.ts`) · Legacy `/api` shim sunset headers (`LEGACY_API_SUNSET`) · Express `trust proxy` boot diagnostics · Intentionally shared `billingRepository` across org and subscription ports.
+httpOnly session cookies · bcrypt hashes (`BCRYPT_ROUNDS` 10–14, default 12) · first-user-admin bootstrap (no role input) · 5-fail/15-min lockout + IP (5/15m) + per-account login (10/15m per normalized email via `RedisStore` prefix `rl:login:`; in-memory Map fallback when `REDIS_URL` is unset) + Redis-backed auth/register/checkout limiters · double-submit CSRF with exact pathname allowlist & `timingSafeEqual` · verified `(userId, orgId)` scoped idempotency with in-flight 409 lock · SSRF DNS/IP blocklist + masked webhook secrets · fail-closed OAuth state + verified GitHub emails + `httpOnly` MFA handoff · server-side single-use WebAuthn challenges · strict ASCII 6-digit TOTP + 80-bit recovery codes · `LocalStorage` strict `path.resolve` containment + hardened `/uploads` headers (`nosniff`, `attachment`) · Helmet + CORS allowlist · `JWT_SECRET.trim().length >= 32` fail-closed in prod · runtime DB/outbox gitignored · Swagger dev-only (`!IS_PROD` in `server/app.ts`) · Legacy `/api` shim sunset headers (`LEGACY_API_SUNSET`) · Express `trust proxy` boot diagnostics · Intentionally shared `billingRepository` across org and subscription ports.
 
 ## Production image
 
-`Dockerfile` (multi-stage): full install → `npm run build` (Vite SPA + esbuild server bundle, our code only) → prune dev deps → ship `node_modules` (prod-only, no tsx/vite) + `dist/` + `dist-server/` + `migrations/` + `package.json`. Verified: boots, migrates, serves SPA at `/` and API at `/api`. Mount `/data` (`DB_PATH`), set `JWT_SECRET`/`APP_URL`/`CORS_ORIGIN`. CI (`.github/workflows/ci.yml`) runs lint + tests on push/PR.
+`Dockerfile` (multi-stage): full install → `npm run build` (Vite SPA + esbuild server bundle, our code only) → prune dev deps → ship `node_modules` (prod-only, no tsx/vite) + `dist/` + `dist-server/` + `migrations/` + `package.json`. `HEALTHCHECK` targets `/api/v1/health/live`. Verified: boots, migrates, serves SPA at `/` and API at `/api/v1`. Mount `/data` (`DB_PATH`), set `JWT_SECRET`/`APP_URL`/`CORS_ORIGIN`. CI (`.github/workflows/ci.yml`) runs `lint` + `test` + `build` on push/PR.
 
 ## Testing
 
 ```
-Test Files  46 passed (46) · Tests  274 passed (275)
+Test Files  47 passed (47) · Tests  283 passed | 1 skipped (284)
 ```
-AuthService 17 · UserService 15 · ProfileService 12 · BillingService 10 · billing client 6 · billing UI predicate 2 · password contract 3 + auth forms 3 · requireActiveUser 4 · requirePlan 8 · tenancy guard 2 · SQLite adapters 4 · Postgres repositories 16 · job queue 4 · axios interceptors 2 · health 5 · Passkeys 7 · Webhooks 6 · Observability 4 · Login account limiter 7 · Bcrypt hasher 4 · Config boot hardening 4 · OpenAPI drift 4 · App render 2 + router guards 3.
+AuthService 17 · UserService 15 · ProfileService 12 · BillingService 10 · billing client 6 · billing UI predicate 2 · password contract 3 + auth forms 3 · requireActiveUser 4 · requirePlan 8 · tenancy guard 2 · security audit regression 9 (`server/security-audit-regression.test.ts`, covering C1–C6, H1, H4, M3) · SQLite adapters 4 · Postgres repositories 16 · job queue 4 · axios interceptors 2 · health 5 · Passkeys 7 · Webhooks 6 · Observability 4 · Login account limiter 7 · Bcrypt hasher 4 · Config boot hardening 4 · OpenAPI drift 4 · App render 2 + router guards 3.
 Conventions: services tested against in-file doubles; adapters + queue against real isolated `:memory:` SQLite (`migrate(db)` in `beforeAll`); architecture tripwire `server/tenancy-guard.test.ts` (SQL org-scope + route-chain order, closed-by-default for new route files); no HTTP tests except health (rate limiters make HTTP auth tests flaky — test services instead).

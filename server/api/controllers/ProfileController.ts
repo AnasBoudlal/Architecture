@@ -73,6 +73,10 @@ export class ProfileController {
       }
       await this.profileService.deleteAccount(authReq.user.userId);
       audit('user.account_deleted', authReq.user.userId);
+      const clearOpts = { httpOnly: true, secure: IS_PROD, sameSite: 'lax' as const, path: '/' };
+      res.clearCookie('access', clearOpts);
+      res.clearCookie('refresh', clearOpts);
+      res.clearCookie('token', clearOpts);
       res.json({ message: 'Account deleted successfully' });
     } catch (error) {
       next(error);

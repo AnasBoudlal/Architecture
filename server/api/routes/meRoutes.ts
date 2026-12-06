@@ -1,15 +1,16 @@
 import { Router } from 'express';
 import { MeController } from '../controllers/MeController';
-import { ProfileService } from '../../domain/services/ProfileService';
-import { userRepository, tokenStore, jobQueue } from '../../infrastructure/repositories/SharedUserRepository';
+import {
+  userRepository,
+  sharedProfileService,
+} from '../../infrastructure/repositories/SharedUserRepository';
 import { authenticate } from '../middleware/authenticate';
 import { createRequireActiveUser } from '../middleware/requireActiveUser';
 import { resolveTenant } from '../middleware/resolveTenant';
 
 const router = Router();
 
-const profileService = new ProfileService(userRepository, tokenStore, jobQueue);
-const meController = new MeController(profileService);
+const meController = new MeController(sharedProfileService);
 const requireActiveUser = createRequireActiveUser(userRepository);
 
 // GDPR Compliance endpoints

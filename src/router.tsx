@@ -124,7 +124,7 @@ export function RequireAdmin() {
   if (!isAuthenticated(user)) return <Navigate to="/login" replace />;
   if (!isAdmin(user)) {
     return (
-      <div className="min-h-screen bg-gray-50 font-sans text-gray-900 flex flex-col">
+      <div className="min-h-screen font-sans text-slate-900 flex flex-col">
         <Header />
         <main className="flex-grow w-full pt-[88px] md:pt-[96px] pb-24 md:pb-8 px-4">
           <Forbidden403 />
@@ -164,7 +164,7 @@ function UpgradeRedirector() {
 
 function ProfileRoute() {
   return (
-    <div className="min-h-screen bg-gray-50 font-sans text-gray-900 flex flex-col">
+    <div className="min-h-screen font-sans text-slate-900 flex flex-col">
       <Header />
       <main className="flex-grow w-full flex flex-col items-center justify-center pt-[88px] md:pt-[96px] pb-24 md:pb-8 px-4">
         <ProfileSettings />
@@ -176,7 +176,7 @@ function ProfileRoute() {
 
 function WorkspacesRoute() {
   return (
-    <div className="min-h-screen bg-gray-50 font-sans text-gray-900 flex flex-col">
+    <div className="min-h-screen font-sans text-slate-900 flex flex-col">
       <Header />
       <main className="flex-grow w-full pt-[88px] md:pt-[96px] pb-24 md:pb-8 px-4">
         <WorkspacesPage />
@@ -188,7 +188,7 @@ function WorkspacesRoute() {
 
 function ApiKeysRoute() {
   return (
-    <div className="min-h-screen bg-gray-50 font-sans text-gray-900 flex flex-col">
+    <div className="min-h-screen font-sans text-slate-900 flex flex-col">
       <Header />
       <main className="flex-grow w-full pt-[88px] md:pt-[96px] pb-24 md:pb-8 px-4">
         <ApiKeysPage />
@@ -200,7 +200,7 @@ function ApiKeysRoute() {
 
 function AdminAuditRoute() {
   return (
-    <div className="min-h-screen bg-gray-50 font-sans text-gray-900 flex flex-col">
+    <div className="min-h-screen font-sans text-slate-900 flex flex-col">
       <Header />
       <main className="flex-grow w-full pt-[88px] md:pt-[96px] pb-24 md:pb-8 px-4">
         <AdminAuditPage />
@@ -212,7 +212,7 @@ function AdminAuditRoute() {
 
 function DocsRoute() {
   return (
-    <div className="min-h-screen bg-gray-50 font-sans text-gray-900 flex flex-col">
+    <div className="min-h-screen font-sans text-slate-900 flex flex-col">
       <Header />
       <main className="flex-grow w-full pt-[88px] md:pt-[96px] pb-24 md:pb-8 px-4 sm:px-6 lg:px-8">
         <DocsPage />
@@ -224,7 +224,15 @@ function DocsRoute() {
 
 function PricingRoute() {
   const navigate = useNavigate();
-  return <PricingPage onBack={() => navigate('/')} />;
+  return (
+    <div className="min-h-screen font-sans text-slate-900 dark:text-slate-100 flex flex-col">
+      <Header />
+      <main className="flex-grow w-full pt-[88px] md:pt-[96px] pb-16">
+        <PricingPage onBack={() => navigate('/billing')} />
+      </main>
+      <Footer />
+    </div>
+  );
 }
 
 function BillingRoute() {

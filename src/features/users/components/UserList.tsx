@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/errors';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { LiquidGlass } from '@/components/ui/liquid-glass';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -80,30 +81,32 @@ export function UserList() {
     <div className="max-h-[400px] overflow-y-auto">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pb-4">
         {filteredUsers.map((user) => (
-          <div
+          <LiquidGlass
             key={user.id}
+            variant="card"
+            radius={22}
             onClick={() => {
               setSelectedUser(user);
             }}
-            className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md cursor-pointer transition-all flex flex-col gap-2"
+            className="p-5 rounded-[22px] cursor-pointer flex flex-col gap-2"
           >
             <div className="flex justify-between items-start">
-              <h4 className="font-semibold text-black truncate">{user.name}</h4>
-              <span className={`px-2 py-0.5 text-[10px] uppercase tracking-wider font-bold rounded-full ${user.role === 'admin' ? 'bg-black text-white' : 'bg-gray-100 text-gray-800'}`}>
+              <h4 className="font-semibold text-foreground truncate">{user.name}</h4>
+              <span className={`px-2.5 py-0.5 text-[10px] uppercase tracking-wider font-bold rounded-full ${user.role === 'admin' ? 'bg-black text-white' : 'liquid-glass-pill text-foreground'}`}>
                 {user.role === 'admin' ? 'Admin' : 'User'}
               </span>
             </div>
-            <p className="text-sm text-gray-500 truncate">{user.email}</p>
-            <p className="text-xs text-gray-400">ID: {user.id}</p>
-          </div>
+            <p className="text-sm text-muted-foreground truncate">{user.email}</p>
+            <p className="text-xs text-muted-foreground/75">ID: {user.id}</p>
+          </LiquidGlass>
         ))}
       </div>
 
       {selectedUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center p-6 border-b border-gray-100">
-              <h3 className="text-xl font-bold text-black">User Details</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4 animate-in fade-in duration-200">
+          <div className="liquid-glass-strong rounded-3xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="flex justify-between items-center p-6 border-b border-white/40 dark:border-white/10">
+              <h3 className="text-xl font-bold text-foreground">User Details</h3>
               <button
                 onClick={() => setSelectedUser(null)}
                 className="text-gray-400 hover:text-black transition-colors"

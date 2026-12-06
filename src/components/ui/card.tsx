@@ -1,13 +1,16 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { LiquidGlass } from "@/components/ui/liquid-glass"
 
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div
+    <LiquidGlass
+      variant="panel"
+      radius={24}
       data-slot="card"
       className={cn(
-        "flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm",
+        "flex flex-col gap-6 rounded-3xl py-6 text-card-foreground",
         className
       )}
       {...props}

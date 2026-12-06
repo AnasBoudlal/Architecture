@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { auditLogsApi } from '../api/auditLogsApi';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { LiquidGlass } from '@/components/ui/liquid-glass';
 import {
   Table,
   TableBody,
@@ -69,20 +70,20 @@ export function AdminAuditPage() {
   const hasNext = offset + PAGE_SIZE < total;
 
   return (
-    <div className="max-w-6xl mx-auto pt-28 space-y-8 animate-in fade-in duration-300">
+    <div className="max-w-6xl mx-auto pt-4 space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-200 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-900/10 dark:border-white/15 pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-black text-white">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950">
               <ShieldCheck className="w-3.5 h-3.5" />
               Admin Only
             </span>
           </div>
-          <h1 className="text-3xl font-extrabold text-black tracking-tight">
+          <h1 className="text-3xl font-extrabold text-slate-950 dark:text-white tracking-tight">
             Security & Audit Logs
           </h1>
-          <p className="text-gray-500 mt-1 text-sm">
+          <p className="text-slate-700 dark:text-slate-200 mt-1 text-sm">
             Immutable system audit trail tracking administrative actions, user changes, and API events.
           </p>
         </div>
@@ -99,9 +100,10 @@ export function AdminAuditPage() {
       </div>
 
       {/* Filters Form */}
+      <LiquidGlass variant="frosted" radius={22} className="rounded-[22px]">
       <form
         onSubmit={handleApplyFilter}
-        className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col md:flex-row gap-3 items-stretch md:items-end"
+        className="p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-end"
       >
         <div className="flex-1 space-y-1">
           <label className="text-xs font-semibold text-gray-700">Event Name</label>
@@ -148,6 +150,7 @@ export function AdminAuditPage() {
           )}
         </div>
       </form>
+      </LiquidGlass>
 
       {/* Content */}
       {isLoading && (
@@ -163,7 +166,7 @@ export function AdminAuditPage() {
       )}
 
       {!isLoading && !error && data && data.entries.length === 0 && (
-        <div className="py-16 text-center border-2 border-dashed border-gray-200 rounded-xl bg-white p-8">
+        <div className="liquid-glass py-16 text-center rounded-2xl p-8">
           <Terminal className="w-10 h-10 text-gray-400 mx-auto mb-3" />
           <h3 className="text-base font-semibold text-gray-900">No audit logs found</h3>
           <p className="text-xs text-gray-500 mt-1">
@@ -174,7 +177,7 @@ export function AdminAuditPage() {
 
       {!isLoading && !error && data && data.entries.length > 0 && (
         <div className="space-y-4">
-          <div className="border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm">
+          <LiquidGlass variant="frosted" radius={22} className="rounded-[22px] overflow-hidden">
             <Table>
               <TableHeader className="bg-gray-50/75">
                 <TableRow>
@@ -207,7 +210,7 @@ export function AdminAuditPage() {
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </LiquidGlass>
 
           {/* Pagination Controls */}
           <div className="flex items-center justify-between text-xs text-gray-600 px-2">

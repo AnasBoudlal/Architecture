@@ -1,10 +1,14 @@
 import fs from 'fs';
 import path from 'path';
 import { db } from './database';
+import { DATABASE_URL } from '../config/index';
+import { pgExecutor } from './pg';
+import { redactPII } from './observability';
 
 const AUDIT_LOG_PATH = path.join(process.cwd(), 'data', 'audit.log');
+const isPostgresActive = Boolean(DATABASE_URL && DATABASE_URL.trim().length > 0);
 
-// Audit trail (compliance): dual-persisted (SQLite indexed table + append-only JSONL file)
+// Audit trail (compliance): dual-persisted (SQLite/PostgreSQL indexed table + append-only JSONL file)
 // for security-sensitive domain events (`user.registered`, `user.deleted`, etc.).
 // Called from controllers AFTER mutations succeed. Delivery is best-effort by design.
 export function audit(event: string, actorId: string, details: Record<string, unknown> = {}): void {
@@ -20,31 +24,57 @@ export function audit(event: string, actorId: string, details: Record<string, un
     details,
   };
 
-  const line = JSON.stringify(entry) + '\n';
-  console.log('[AUDIT]', JSON.stringify(entry));
+  // Redact PII (emails/secrets) before emitting to stdout logs
+  const safeConsoleEntry = {
+    ...entry,
+    details: redactPII(details),
+  };
+  const line = JSON.stringify(safeConsoleEntry) + '\n';
+  console.log('[AUDIT]', JSON.stringify(safeConsoleEntry));
 
-  try {
-    db.prepare(
-      `INSERT INTO audit_logs (id, timestamp, event, actor_id, org_id, details)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    ).run(id, entry.timestamp, event, actorId, orgId, JSON.stringify(details));
+  const aggregateType = event.split('.')[0] || 'domain';
+  const aggregateId = (details.targetUserId as string) || (details.targetId as string) || orgId || actorId;
+  const detailsJson = JSON.stringify(details);
+  const outboxPayloadJson = JSON.stringify({ ...details, actorId, orgId });
 
-    // Also persist to transactional outbox for customer webhooks
-    const aggregateType = event.split('.')[0] || 'domain';
-    const aggregateId = (details.targetUserId as string) || (details.targetId as string) || orgId || actorId;
-    db.prepare(
-      `INSERT INTO outbox_events (id, aggregate_type, aggregate_id, event_type, payload, status, retry_count, created_at)
-       VALUES (?, ?, ?, ?, ?, 'pending', 0, ?)`
-    ).run(
-      id,
-      aggregateType,
-      aggregateId,
-      event,
-      JSON.stringify({ ...details, actorId, orgId }),
-      entry.timestamp
-    );
-  } catch {
-    // best-effort persistence — table might not be migrated in very early tests
+  if (isPostgresActive) {
+    pgExecutor
+      .query(
+        `INSERT INTO audit_logs (id, timestamp, event, actor_id, org_id, details)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [id, entry.timestamp, event, actorId, orgId, detailsJson]
+      )
+      .catch(() => undefined);
+
+    pgExecutor
+      .query(
+        `INSERT INTO outbox_events (id, aggregate_type, aggregate_id, event_type, payload, status, retry_count, created_at)
+         VALUES ($1, $2, $3, $4, $5, 'pending', 0, $6)`,
+        [id, aggregateType, aggregateId, event, outboxPayloadJson, entry.timestamp]
+      )
+      .catch(() => undefined);
+  } else {
+    try {
+      db.prepare(
+        `INSERT INTO audit_logs (id, timestamp, event, actor_id, org_id, details)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(id, entry.timestamp, event, actorId, orgId, detailsJson);
+
+      // Also persist to transactional outbox for customer webhooks
+      db.prepare(
+        `INSERT INTO outbox_events (id, aggregate_type, aggregate_id, event_type, payload, status, retry_count, created_at)
+         VALUES (?, ?, ?, ?, ?, 'pending', 0, ?)`
+      ).run(
+        id,
+        aggregateType,
+        aggregateId,
+        event,
+        outboxPayloadJson,
+        entry.timestamp
+      );
+    } catch {
+      // best-effort persistence — table might not be migrated in very early tests
+    }
   }
 
   const dir = path.dirname(AUDIT_LOG_PATH);
@@ -64,11 +94,22 @@ export function emitOutboxEvent(
 ): void {
   const id = globalThis.crypto.randomUUID();
   const now = new Date().toISOString();
+  const payloadJson = JSON.stringify(payload);
+  if (isPostgresActive) {
+    pgExecutor
+      .query(
+        `INSERT INTO outbox_events (id, aggregate_type, aggregate_id, event_type, payload, status, retry_count, created_at)
+         VALUES ($1, $2, $3, $4, $5, 'pending', 0, $6)`,
+        [id, aggregateType, aggregateId, eventType, payloadJson, now]
+      )
+      .catch(() => undefined);
+    return;
+  }
   try {
     db.prepare(
       `INSERT INTO outbox_events (id, aggregate_type, aggregate_id, event_type, payload, status, retry_count, created_at)
        VALUES (?, ?, ?, ?, ?, 'pending', 0, ?)`
-    ).run(id, aggregateType, aggregateId, eventType, JSON.stringify(payload), now);
+    ).run(id, aggregateType, aggregateId, eventType, payloadJson, now);
   } catch {
     // best-effort
   }

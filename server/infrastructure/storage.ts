@@ -37,9 +37,17 @@ export class LocalStorage implements Storage {
   }
 
   private resolvePath(key: string): string {
-    // Sanitize key to prevent path traversal
-    const safeKey = key.replace(/^(\.\.(\/|\\|$))+/, '');
-    return path.join(this.baseDir, safeKey);
+    if (!key || key.includes('\0')) {
+      throw new Error('Invalid storage key');
+    }
+    const base = path.resolve(this.baseDir);
+    // Strip leading traversal attempts (`../../file.txt` -> `file.txt`), then enforce strict containment
+    const normalizedKey = key.replace(/^(\.\.(\/|\\|$))+/, '').replace(/^\/+/, '');
+    const resolved = path.resolve(base, normalizedKey);
+    if (resolved !== base && !resolved.startsWith(base + path.sep)) {
+      throw new Error('Invalid storage key: path traversal detected');
+    }
+    return resolved;
   }
 
   async put(key: string, buffer: Buffer, _mimeType?: string): Promise<string> {

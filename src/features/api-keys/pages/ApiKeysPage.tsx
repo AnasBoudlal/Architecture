@@ -9,6 +9,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { LiquidGlass } from '@/components/ui/liquid-glass';
 import {
   Table,
   TableBody,
@@ -39,6 +40,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/errors';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import {
   KeyRound,
   Plus,
@@ -52,6 +54,8 @@ import {
 
 export function ApiKeysPage() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [revealedKey, setRevealedKey] = useState<CreatedApiKeyResponse | null>(null);
   const [copied, setCopied] = useState(false);
@@ -65,6 +69,7 @@ export function ApiKeysPage() {
   } = useQuery({
     queryKey: ['api-keys'],
     queryFn: apiKeysApi.list,
+    enabled: isAdmin,
   });
 
   const createMutation = useMutation({
@@ -116,22 +121,22 @@ export function ApiKeysPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto pt-28 space-y-8 animate-in fade-in duration-300">
+    <div className="max-w-6xl mx-auto pt-4 space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-200 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-900/10 dark:border-white/15 pb-5">
         <div>
-          <h1 className="text-3xl font-extrabold text-black tracking-tight flex items-center gap-3">
-            <KeyRound className="w-8 h-8 text-black" />
+          <h1 className="text-3xl font-extrabold text-slate-950 dark:text-white tracking-tight flex items-center gap-3">
+            <KeyRound className="w-8 h-8 text-slate-950 dark:text-white" />
             API Keys
           </h1>
-          <p className="text-gray-500 mt-1 text-sm">
+          <p className="text-slate-700 dark:text-slate-200 mt-1 text-sm">
             Manage developer API keys to securely authenticate external systems with this workspace.
           </p>
         </div>
 
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
           <DialogTrigger asChild>
-            <Button className="gap-2 bg-black text-white hover:bg-gray-800">
+            <Button disabled={!isAdmin} className="gap-2">
               <Plus className="w-4 h-4" />
               Create API Key
             </Button>
@@ -258,20 +263,30 @@ export function ApiKeysPage() {
       </Dialog>
 
       {/* Content */}
-      {isLoading && (
-        <div className="py-12 text-center text-gray-500 font-medium">
+      {!isAdmin && (
+        <LiquidGlass variant="panel" radius={24} className="p-8 rounded-3xl text-center">
+          <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto mb-3" />
+          <h2 className="text-base font-bold text-slate-950 dark:text-white">Workspace Admin Role Required</h2>
+          <p className="text-sm text-slate-700 dark:text-slate-200 mt-1 max-w-md mx-auto">
+            API keys carry workspace-level credentials. Switch to a workspace where you are an Admin or ask an administrator to issue a key.
+          </p>
+        </LiquidGlass>
+      )}
+
+      {isAdmin && isLoading && (
+        <div className="py-12 text-center text-slate-700 dark:text-slate-200 font-medium">
           Loading API keys...
         </div>
       )}
 
-      {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+      {isAdmin && error && (
+        <div className="p-4 rounded-2xl bg-red-50/90 border border-red-200 text-red-800 text-sm">
           Failed to load API keys. Please check your network or permissions.
         </div>
       )}
 
       {!isLoading && !error && apiKeys && apiKeys.length === 0 && (
-        <div className="py-16 text-center border-2 border-dashed border-gray-200 rounded-xl bg-white p-8">
+        <div className="liquid-glass py-16 text-center rounded-2xl p-8">
           <KeyRound className="w-10 h-10 text-gray-400 mx-auto mb-3" />
           <h3 className="text-base font-semibold text-gray-900">No API keys yet</h3>
           <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
@@ -281,7 +296,7 @@ export function ApiKeysPage() {
       )}
 
       {!isLoading && !error && apiKeys && apiKeys.length > 0 && (
-        <div className="border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm">
+        <LiquidGlass variant="frosted" radius={22} className="rounded-[22px] overflow-hidden">
           <Table>
             <TableHeader className="bg-gray-50/75">
               <TableRow>
@@ -359,7 +374,7 @@ export function ApiKeysPage() {
               ))}
             </TableBody>
           </Table>
-        </div>
+        </LiquidGlass>
       )}
     </div>
   );

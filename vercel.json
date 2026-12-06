@@ -1,0 +1,20 @@
+{
+  "redirects": [
+    {
+      "source": "/documentation",
+      "destination": "/docs",
+      "permanent": false
+    },
+    {
+      "source": "/documentation/:path*",
+      "destination": "/docs",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!assets/|diagrams/|fonts/|logo\\.png|favicon\\.).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

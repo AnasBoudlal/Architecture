@@ -8,6 +8,7 @@ import {
 } from '../api/workspacesApi';
 import { WorkspaceWebhooksSection } from '../components/WorkspaceWebhooksSection';
 import { setActiveOrgId } from '@/lib/axios';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -41,6 +42,7 @@ import {
 
 export function WorkspacesPage() {
   const queryClient = useQueryClient();
+  const { refreshUser } = useAuth();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [newWorkspaceName, setNewWorkspaceName] = useState('');
@@ -58,11 +60,12 @@ export function WorkspacesPage() {
 
   const createMutation = useMutation({
     mutationFn: (data: CreateWorkspaceDTO) => workspacesApi.create(data),
-    onSuccess: (newWorkspace) => {
+    onSuccess: async (newWorkspace) => {
       toast.success(`Workspace "${newWorkspace.name}" created`);
       setIsCreateOpen(false);
       setNewWorkspaceName('');
       setActiveOrgId(newWorkspace.id);
+      await refreshUser();
       queryClient.invalidateQueries({ queryKey: ['workspaces'] });
       queryClient.invalidateQueries();
     },
@@ -85,8 +88,9 @@ export function WorkspacesPage() {
     },
   });
 
-  const handleSwitchWorkspace = (workspace: Workspace) => {
+  const handleSwitchWorkspace = async (workspace: Workspace) => {
     setActiveOrgId(workspace.id);
+    await refreshUser();
     toast.success(`Switched to ${workspace.name}`);
     queryClient.invalidateQueries({ queryKey: ['workspaces'] });
     queryClient.invalidateQueries();
@@ -108,15 +112,15 @@ export function WorkspacesPage() {
   const canInvite = currentWorkspace?.role === 'admin';
 
   return (
-    <div className="max-w-6xl mx-auto pt-28 space-y-8 animate-in fade-in duration-300">
+    <div className="max-w-6xl mx-auto pt-4 space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-200 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-900/10 dark:border-white/15 pb-5">
         <div>
-          <h1 className="text-3xl font-extrabold text-black tracking-tight flex items-center gap-3">
-            <Building2 className="w-8 h-8 text-black" />
+          <h1 className="text-3xl font-extrabold text-slate-950 dark:text-white tracking-tight flex items-center gap-3">
+            <Building2 className="w-8 h-8 text-slate-950 dark:text-white" />
             Workspaces
           </h1>
-          <p className="text-gray-500 mt-1 text-sm">
+          <p className="text-slate-700 dark:text-slate-200 mt-1 text-sm">
             Manage your organizations, switch active workspaces, and invite team members.
           </p>
         </div>
@@ -258,70 +262,69 @@ export function WorkspacesPage() {
         {workspaces?.map((ws) => (
           <Card
             key={ws.id}
-            className={`transition-all relative flex flex-col justify-between ${
+            className={`relative flex flex-col justify-between ${
               ws.isCurrent
-                ? 'border-2 border-black shadow-md bg-white'
-                : 'border border-gray-200 hover:border-gray-300 hover:shadow-sm bg-white'
+                ? 'ring-2 ring-sky-500/45 dark:ring-sky-400/50'
+                : 'hover:ring-1 hover:ring-slate-900/15 dark:hover:ring-white/25'
             }`}
           >
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-1">
-                  <CardTitle className="text-lg font-bold text-black flex items-center gap-2">
-                    {ws.name}
+                  <CardTitle className="text-lg font-bold text-slate-950 dark:text-white flex items-center gap-2 flex-wrap">
+                    <span>{ws.name}</span>
                     {ws.isCurrent && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border border-emerald-500/25 px-2.5 py-0.5 rounded-full">
                         <CheckCircle2 className="w-3 h-3" />
                         Current
                       </span>
                     )}
                   </CardTitle>
-                  <CardDescription className="text-xs text-gray-400 font-mono">
+                  <CardDescription className="text-xs text-slate-600 dark:text-slate-300 font-mono">
                     /{ws.slug}
                   </CardDescription>
                 </div>
 
-                <span className="text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-gray-100 text-gray-700">
+                <span className="liquid-glass-pill text-[11px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full text-slate-800 dark:text-slate-100 shrink-0">
                   {ws.plan}
                 </span>
               </div>
             </CardHeader>
 
-            <CardContent className="space-y-4 text-xs text-gray-600 flex-grow">
-              <div className="flex items-center justify-between py-1 border-b border-gray-100">
-                <span className="text-gray-400 flex items-center gap-1.5">
+            <CardContent className="space-y-3 text-xs text-slate-700 dark:text-slate-200 flex-grow">
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-900/10 dark:border-white/15">
+                <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5 font-medium">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   Your Role
                 </span>
-                <span className="font-semibold capitalize text-gray-900">
+                <span className="font-bold capitalize text-slate-950 dark:text-white">
                   {ws.role}
                 </span>
               </div>
-              <div className="flex items-center justify-between py-1 border-b border-gray-100">
-                <span className="text-gray-400 flex items-center gap-1.5">
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-900/10 dark:border-white/15">
+                <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5 font-medium">
                   <Calendar className="w-3.5 h-3.5" />
                   Member Since
                 </span>
-                <span className="text-gray-900">
+                <span className="font-semibold text-slate-950 dark:text-white">
                   {new Date(ws.joinedAt).toLocaleDateString()}
                 </span>
               </div>
             </CardContent>
 
-            <div className="p-6 pt-0">
+            <div className="px-6 pb-2 pt-0">
               {ws.isCurrent ? (
                 <Button
                   disabled
                   variant="outline"
-                  className="w-full text-xs cursor-default bg-gray-50 text-gray-500 border-gray-200"
+                  className="w-full rounded-2xl text-xs font-semibold cursor-default opacity-80"
                 >
                   Active Workspace
                 </Button>
               ) : (
                 <Button
                   onClick={() => handleSwitchWorkspace(ws)}
-                  variant="outline"
-                  className="w-full text-xs gap-1.5 hover:bg-black hover:text-white transition-colors"
+                  className="w-full rounded-2xl text-xs gap-1.5"
                 >
                   <span>Switch Workspace</span>
                   <ArrowRight className="w-3.5 h-3.5" />

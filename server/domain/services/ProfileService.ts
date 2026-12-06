@@ -1,11 +1,10 @@
 import { IUserRepository } from '../interfaces/IUserRepository';
 import { ITokenStore } from '../interfaces/ITenant';
+import { IComplianceRepository } from '../interfaces/IComplianceRepository';
+import { IJobQueue } from '../interfaces/IJobQueue';
 import { User } from '../entities/User';
 import { NotFoundException } from '../exceptions/NotFoundException';
 import { BusinessException } from '../exceptions/BusinessException';
-import { db } from '../../infrastructure/database';
-import { redactPII } from '../../infrastructure/observability';
-import { JobQueue } from '../../infrastructure/queue';
 
 export interface UpdateProfileInput {
   name?: string;
@@ -21,12 +20,23 @@ export interface GdprExportData {
 }
 
 export class ProfileService {
-  // `tokenStore` and `jobQueue` are optional for backward compatibility
+  private static defaultComplianceRepository: IComplianceRepository | null = null;
+
+  static setDefaultComplianceRepository(repo: IComplianceRepository): void {
+    ProfileService.defaultComplianceRepository = repo;
+  }
+
+  // `tokenStore`, `jobQueue`, and `complianceRepository` are optional for backward compatibility
   constructor(
     private readonly userRepository: IUserRepository,
     private readonly tokenStore?: ITokenStore,
-    private readonly jobQueue?: JobQueue
-  ) { }
+    private readonly jobQueue?: IJobQueue,
+    private readonly complianceRepository?: IComplianceRepository
+  ) {}
+
+  private get activeComplianceRepository(): IComplianceRepository | null {
+    return this.complianceRepository ?? ProfileService.defaultComplianceRepository;
+  }
 
   async getProfile(userId: string): Promise<User> {
     const user = await this.userRepository.findById(userId);
@@ -104,43 +114,10 @@ export class ProfileService {
       throw new NotFoundException('User not found');
     }
 
-    let org: any = null;
-    let subs: any = null;
-    let keys: any[] = [];
-    let auditLogs: any[] = [];
-
-    try {
-      org = db.prepare('SELECT id, name, slug, plan, status, created_at FROM organizations WHERE id = ?').get(user.orgId);
-    } catch {}
-
-    try {
-      subs = db.prepare('SELECT plan, status, provider, current_period_end, seats, created_at, updated_at FROM subscriptions WHERE org_id = ?').get(user.orgId);
-    } catch {}
-
-    try {
-      const rawKeys = db.prepare('SELECT id, name, key_prefix, scopes, created_at, last_used_at, expires_at FROM api_keys WHERE user_id = ?').all(userId) as any[];
-      keys = (rawKeys || []).map((k) => ({
-        id: k.id,
-        name: k.name,
-        keyPrefix: k.key_prefix,
-        scopes: typeof k.scopes === 'string' ? JSON.parse(k.scopes) : k.scopes,
-        createdAt: k.created_at,
-        lastUsedAt: k.last_used_at,
-        expiresAt: k.expires_at,
-      }));
-    } catch {}
-
-    try {
-      const rawAudit = db.prepare('SELECT id, timestamp, event, actor_id, org_id, details FROM audit_logs WHERE actor_id = ? ORDER BY timestamp DESC').all(userId) as any[];
-      auditLogs = (rawAudit || []).map((a) => ({
-        id: a.id,
-        timestamp: a.timestamp,
-        event: a.event,
-        actorId: a.actor_id,
-        orgId: a.org_id,
-        details: typeof a.details === 'string' ? JSON.parse(a.details) : a.details,
-      }));
-    } catch {}
+    const compliance = this.activeComplianceRepository;
+    const snapshot = compliance
+      ? await compliance.collectUserExport(userId, user.orgId)
+      : { org: null, subs: null, keys: [], audit: [] };
 
     return {
       user: {
@@ -152,25 +129,10 @@ export class ProfileService {
         createdAt: user.createdAt.toISOString(),
         emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
       },
-      org: org ? {
-        id: org.id,
-        name: org.name,
-        slug: org.slug,
-        plan: org.plan,
-        status: org.status,
-        createdAt: org.created_at,
-      } : null,
-      subs: subs ? {
-        plan: subs.plan,
-        status: subs.status,
-        provider: subs.provider,
-        currentPeriodEnd: subs.current_period_end,
-        seats: subs.seats,
-        createdAt: subs.created_at,
-        updatedAt: subs.updated_at,
-      } : null,
-      keys,
-      audit: auditLogs,
+      org: snapshot.org,
+      subs: snapshot.subs,
+      keys: snapshot.keys,
+      audit: snapshot.audit,
     };
   }
 
@@ -191,40 +153,30 @@ export class ProfileService {
 
     const now = new Date();
     const purgeDueAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const compliance = this.activeComplianceRepository;
 
     // 1. Soft-delete user
-    try {
-      db.prepare('UPDATE users SET is_active = 0, deleted_at = ?, purge_due_at = ? WHERE id = ?')
-        .run(now.toISOString(), purgeDueAt.toISOString(), userId);
-    } catch {
+    const softDeleted = compliance
+      ? await compliance.softDeleteUser(userId, now, purgeDueAt)
+      : false;
+
+    if (!softDeleted) {
       user.isActive = false;
       await this.userRepository.save(user);
     }
 
     // 2. Kill all active sessions & tokens
-    try {
-      db.prepare('DELETE FROM refresh_tokens WHERE user_id = ?').run(userId);
-      db.prepare('DELETE FROM auth_tokens WHERE user_id = ?').run(userId);
-    } catch {}
-
+    if (compliance) {
+      await compliance.revokeUserTokens(userId);
+    }
     if (this.tokenStore) {
       await this.tokenStore.revokeAllForUser(userId);
     }
 
     // 3. Anonymize audit logs (scrub actor_id and PII in details)
-    try {
-      const logs = db.prepare('SELECT id, details FROM audit_logs WHERE actor_id = ?').all(userId) as { id: string; details: string }[];
-      const updateStmt = db.prepare("UPDATE audit_logs SET actor_id = 'anonymized', details = ? WHERE id = ?");
-      for (const log of logs) {
-        let clean = log.details;
-        try {
-          clean = JSON.stringify(redactPII(JSON.parse(log.details)));
-        } catch {
-          clean = clean.replace(user.email, '***');
-        }
-        updateStmt.run(clean, log.id);
-      }
-    } catch {}
+    if (compliance) {
+      await compliance.anonymizeUserAuditLogs(userId, user.email);
+    }
 
     // 4. Enqueue hard purge background job
     if (this.jobQueue) {

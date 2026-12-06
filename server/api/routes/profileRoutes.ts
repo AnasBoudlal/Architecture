@@ -1,19 +1,19 @@
 import { Router } from 'express';
 import { ProfileController } from '../controllers/ProfileController';
-import { ProfileService } from '../../domain/services/ProfileService';
-import { AuthService } from '../../domain/services/AuthService';
-import { userRepository, orgRepository, billingRepository, tokenStore } from '../../infrastructure/repositories/SharedUserRepository';
+import { MeController } from '../controllers/MeController';
+import {
+  userRepository,
+  sharedAuthService,
+  sharedProfileService,
+} from '../../infrastructure/repositories/SharedUserRepository';
 import { authenticate } from '../middleware/authenticate';
 import { createRequireActiveUser } from '../middleware/requireActiveUser';
 import { resolveTenant } from '../middleware/resolveTenant';
 
 const router = Router();
 
-const profileService = new ProfileService(userRepository, tokenStore);
-// AuthService here only mints the replacement session after a password
-// change (which revokes all sessions) — profile logic stays in ProfileService.
-const authService = new AuthService(userRepository, orgRepository, billingRepository, tokenStore);
-const profileController = new ProfileController(profileService, authService);
+const profileController = new ProfileController(sharedProfileService, sharedAuthService);
+const meController = new MeController(sharedProfileService);
 
 // See `userRoutes.ts`: `authenticate` proves the token signature, but only
 // `requireActiveUser` proves the account still exists and is active. Profile
@@ -26,14 +26,8 @@ router.put('/', authenticate, requireActiveUser, resolveTenant, profileControlle
 router.put('/password', authenticate, requireActiveUser, resolveTenant, profileController.changePassword);
 router.delete('/', authenticate, requireActiveUser, resolveTenant, profileController.deleteAccount);
 
-// GDPR Compliance aliases
-router.get('/export', authenticate, requireActiveUser, resolveTenant, async (req, res, next) => {
-  const { meRoutes } = await import('./meRoutes');
-  return meRoutes(req, res, next);
-});
-router.delete('/purge', authenticate, requireActiveUser, resolveTenant, async (req, res, next) => {
-  const { meRoutes } = await import('./meRoutes');
-  return meRoutes(req, res, next);
-});
+// GDPR Compliance aliases (reusing the same wired MeController without dynamic route import)
+router.get('/export', authenticate, requireActiveUser, resolveTenant, meController.exportData);
+router.delete('/purge', authenticate, requireActiveUser, resolveTenant, meController.purgeAccount);
 
 export { router as profileRoutes };

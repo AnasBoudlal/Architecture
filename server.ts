@@ -38,11 +38,16 @@ async function startServer() {
     // the production bundle (and pruned image) require it at boot and crash.
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: { overlay: false } },
+      server: {
+        middlewareMode: true,
+        allowedHosts: ['.trycloudflare.com', 'localhost', '127.0.0.1'],
+        hmr: { overlay: false },
+      },
       appType: "spa",
     });
     app.use((req, res, next) => {
-      if (!req.url.startsWith('/api')) {
+      const isApiPath = req.url === '/api' || req.url.startsWith('/api/') || req.url.startsWith('/api?');
+      if (!isApiPath) {
         return vite.middlewares(req, res, next);
       }
       next();

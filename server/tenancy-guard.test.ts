@@ -122,6 +122,51 @@ const SQL_ALLOWLIST: Allowance[] = [
     match: 'delete from oauth_accounts where id = $1',
     reason: 'PK UNLINK: User unlinks a specific OAuth provider identity by primary key.',
   },
+  {
+    file: 'SqliteComplianceRepository.ts',
+    match: 'select id, name, key_prefix, scopes, created_at, last_used_at, expires_at from api_keys where user_id = ?',
+    reason: 'GDPR ART. 20 SELF-EXPORT: Caller exports their own API key metadata across workspaces by authenticated user_id.',
+  },
+  {
+    file: 'SqliteComplianceRepository.ts',
+    match: 'update users set is_active = 0, deleted_at = ?, purge_due_at = ? where id = ?',
+    reason: 'GDPR ART. 17 SELF-ERASURE: Soft-deletes the authenticated caller own user row by PK after sole-admin guard.',
+  },
+  {
+    file: 'SqliteComplianceRepository.ts',
+    match: 'select id, details from audit_logs where actor_id = ?',
+    reason: 'GDPR ART. 17 ANONYMIZATION: Reads only the caller own audit entries by actor_id for PII redaction.',
+  },
+  {
+    file: 'SqliteComplianceRepository.ts',
+    match: "update audit_logs set actor_id = 'anonymized', details = ? where id = ?",
+    reason: 'GDPR ART. 17 ANONYMIZATION: Scrubs PII on rows selected for the caller own actor_id by PK.',
+  },
+  {
+    file: 'PgComplianceRepository.ts',
+    match: 'update users set is_active = false, deleted_at = $1, purge_due_at = $2 where id = $3',
+    reason: 'GDPR ART. 17 SELF-ERASURE: Soft-deletes the authenticated caller own user row by PK after sole-admin guard.',
+  },
+  {
+    file: 'PgComplianceRepository.ts',
+    match: 'select id, details from audit_logs where actor_id = $1',
+    reason: 'GDPR ART. 17 ANONYMIZATION: Reads only the caller own audit entries by actor_id for PII redaction.',
+  },
+  {
+    file: 'PgComplianceRepository.ts',
+    match: "update audit_logs set actor_id = 'anonymized', details = $1 where id = $2",
+    reason: 'GDPR ART. 17 ANONYMIZATION: Scrubs PII on rows selected for the caller own actor_id by PK.',
+  },
+  {
+    file: 'SqliteIdempotencyStore.ts',
+    match: 'select * from idempotency_keys where key = ?',
+    reason: 'SCOPED COMPOSITE KEY: Key is prefixed with verified u:<userId>:o:<orgId>: and callerScope.orgId is re-checked before replay.',
+  },
+  {
+    file: 'PgIdempotencyStore.ts',
+    match: 'select * from idempotency_keys where key = $1',
+    reason: 'SCOPED COMPOSITE KEY: Key is prefixed with verified u:<userId>:o:<orgId>: and callerScope.orgId is re-checked before replay.',
+  },
 ];
 
 function tenantTables(): Set<string> {

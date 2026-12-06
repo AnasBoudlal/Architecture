@@ -18,6 +18,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { db } from '../database';
+import { MIGRATIONS_DIR as CONFIG_MIGRATIONS_DIR } from '../../config/index';
 
 // ESM-safe dir resolution (`__dirname` doesn't exist in ESM scope — the
 // project is `"type": "module"` and runs under tsx as ESM).
@@ -25,7 +26,7 @@ import { db } from '../database';
 // flattens source files, so SQL ships separately (see Dockerfile) and the
 // path is injected at runtime instead of derived from this file's location.
 const MIGRATIONS_DIR =
-  process.env.MIGRATIONS_DIR ??
+  CONFIG_MIGRATIONS_DIR ||
   path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
 
 function now(): string {

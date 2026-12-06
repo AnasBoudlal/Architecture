@@ -5,20 +5,31 @@ import { IOAuthAccountRepository } from '../interfaces/IOAuthAccountRepository';
 import { ITwoFactorRepository } from '../interfaces/ITwoFactorRepository';
 import { ITokenService } from '../interfaces/ITokenService';
 import { AuthService, SessionTokens } from './AuthService';
-import { IOAuthProviderClient, OAuthProfile } from '../../infrastructure/oauth/OAuthProviderClient';
+import { IOAuthProviderClient, OAuthProfile } from '../interfaces/IOAuthProviderClient';
+import { AuditLogger } from '../interfaces/IAuditLogger';
 import { User, UserRole } from '../entities/User';
 import { Organization } from '../entities/Organization';
 import { Subscription } from '../entities/Subscription';
 import { Membership } from '../entities/Membership';
 import { OAuthAccount } from '../entities/OAuthAccount';
 import { BusinessException } from '../exceptions/BusinessException';
-import { audit } from '../../infrastructure/audit';
 
 export type OAuthAuthResult =
   | { mfaRequired: true; mfaToken: string }
   | { mfaRequired?: false; user: User; org: Organization; tokens: SessionTokens; isNewUser?: boolean };
 
 export class OAuthService {
+  private static defaultAuditLogger: AuditLogger = () => {};
+  private static defaultAllowDevMock = false;
+
+  static setDefaultAuditLogger(logger: AuditLogger): void {
+    OAuthService.defaultAuditLogger = logger;
+  }
+
+  static setDefaultAllowDevMock(allow: boolean): void {
+    OAuthService.defaultAllowDevMock = allow;
+  }
+
   constructor(
     private readonly userRepository: IUserRepository,
     private readonly orgRepository: IOrganizationRepository,
@@ -33,8 +44,14 @@ export class OAuthService {
       appUrl: string;
       googleClientId?: string;
       githubClientId?: string;
-    } = { appUrl: 'http://localhost:40001' }
+      allowDevMock?: boolean;
+    } = { appUrl: 'http://localhost:40001' },
+    private readonly auditLogger?: AuditLogger
   ) {}
+
+  private logAudit(event: string, actorId: string, details?: Record<string, unknown>): void {
+    (this.auditLogger ?? OAuthService.defaultAuditLogger)(event, actorId, details);
+  }
 
   private get activeTokenService(): ITokenService {
     const ts = this.tokenService ?? this.authService.tokenService;
@@ -48,7 +65,7 @@ export class OAuthService {
    * Check if real provider OAuth credentials are configured.
    */
   hasRealCredentials(provider: 'google' | 'github'): boolean {
-    if (process.env.NODE_ENV === 'test') return true;
+    if (this.config.allowDevMock ?? OAuthService.defaultAllowDevMock) return true;
     if (provider === 'google') {
       return Boolean(this.config.googleClientId && this.config.googleClientId !== 'google-client-id-mock');
     }
@@ -152,7 +169,7 @@ export class OAuthService {
       const org = await this.authService.ensureOrg(user);
       const tokens = await this.authService.issueSession(user.id, user, ip);
 
-      audit('oauth.login', user.id, {
+      this.logAudit('oauth.login', user.id, {
         provider,
         providerSub,
         orgId: org.id,
@@ -168,16 +185,7 @@ export class OAuthService {
         throw new BusinessException('Account is disabled or not found');
       }
 
-      // Link provider to this existing user
-      const newLink = OAuthAccount.create(
-        existingUser.id,
-        provider,
-        providerSub,
-        existingUser.orgId
-      );
-      await this.oauthAccountRepository.save(newLink);
-
-      // Check 2FA
+      // Enforce 2FA BEFORE persisting a new federated link so failed MFA never links the provider
       if (this.twoFactorRepository) {
         const twoFactor = await this.twoFactorRepository.findByUserId(existingUser.id);
         if (twoFactor && twoFactor.isEnabled) {
@@ -192,10 +200,19 @@ export class OAuthService {
         }
       }
 
+      // Link provider to this existing user
+      const newLink = OAuthAccount.create(
+        existingUser.id,
+        provider,
+        providerSub,
+        existingUser.orgId
+      );
+      await this.oauthAccountRepository.save(newLink);
+
       const org = await this.authService.ensureOrg(existingUser);
       const tokens = await this.authService.issueSession(existingUser.id, existingUser, ip);
 
-      audit('oauth.linked', existingUser.id, {
+      this.logAudit('oauth.linked', existingUser.id, {
         provider,
         providerSub,
         orgId: org.id,
@@ -229,7 +246,7 @@ export class OAuthService {
     const newLink = OAuthAccount.create(newUser.id, provider, providerSub, org.id);
     await this.oauthAccountRepository.save(newLink);
 
-    audit('oauth.registered', newUser.id, {
+    this.logAudit('oauth.registered', newUser.id, {
       provider,
       providerSub,
       role,

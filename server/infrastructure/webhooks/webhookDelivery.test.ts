@@ -55,6 +55,8 @@ describe('Outbound Webhooks (via Transactional Outbox)', () => {
 
     // Register Org B Admin
     const regB = await authService.register('Admin B', `admin-b-${Date.now()}@example.com`, 'Password123!');
+    regB.user.role = 'admin';
+    await userRepository.save(regB.user);
     tokenB = regB.tokens.access;
     orgBId = regB.org.id;
 
@@ -175,10 +177,12 @@ describe('Outbound Webhooks (via Transactional Outbox)', () => {
     const receivedSig = match![2];
 
     const expectedSig = crypto
-      .createHmac('sha256', endpointA.secret)
+      .createHmac('sha256', 'whsec_mysecretkey1234567890')
       .update(`${timestamp}.${JSON.stringify(received.body)}`)
       .digest('hex');
 
+    // Also verify GET masks signing secrets so plaintext is only returned on creation
+    expect(endpointA.secret).toContain('••••');
     expect(receivedSig).toBe(expectedSig);
   });
 

@@ -14,6 +14,19 @@ export const CSRF_COOKIE_OPTIONS = {
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+const WEBHOOK_EXACT_PATHS = new Set([
+  '/api/billing/webhook',
+  '/api/v1/billing/webhook',
+  '/billing/webhook',
+]);
+
+function constantTimeMatch(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 /**
  * Double-submit CSRF Protection Middleware.
  *
@@ -29,7 +42,7 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export function csrfProtection(req: Request, res: Response, next: NextFunction): void {
   // 1. Ensure client has a CSRF cookie
   let token = req.cookies?.[CSRF_COOKIE_NAME] || req.cookies?.[XSRF_COOKIE_NAME];
-  if (!token) {
+  if (!token || typeof token !== 'string') {
     token = crypto.randomBytes(32).toString('hex');
     res.cookie(CSRF_COOKIE_NAME, token, CSRF_COOKIE_OPTIONS);
     res.cookie(XSRF_COOKIE_NAME, token, CSRF_COOKIE_OPTIONS);
@@ -41,8 +54,9 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction):
     return next();
   }
 
-  // 3. Exclude raw webhook endpoints (they verify signatures via HMAC, not session cookies)
-  if (req.originalUrl?.includes('/billing/webhook') || req.path?.includes('/billing/webhook')) {
+  // 3. Exclude raw Stripe webhook endpoints by exact pathname ONLY (never query-string `.includes`)
+  const normalizedPath = (req.path || '').replace(/\/+$/, '');
+  if (WEBHOOK_EXACT_PATHS.has(normalizedPath)) {
     return next();
   }
 
@@ -53,12 +67,14 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction):
   );
 
   if (hasCookieSession) {
-    const headerToken =
-      req.headers['x-csrf-token'] ||
-      req.headers['x-xsrf-token'] ||
+    const rawHeader =
+      req.headers['x-csrf-token'] ??
+      req.headers['x-xsrf-token'] ??
       req.headers['csrf-token'];
 
-    if (!headerToken || headerToken !== token) {
+    const headerToken = typeof rawHeader === 'string' ? rawHeader : undefined;
+
+    if (!headerToken || !constantTimeMatch(headerToken, token)) {
       res.status(403).json({
         code: 'CSRF_INVALID',
         message: 'CSRF token missing or invalid',

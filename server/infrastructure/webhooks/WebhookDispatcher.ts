@@ -6,6 +6,7 @@ import { OutboxRelay } from '../outbox/OutboxRelay';
 import { OutboxEvent } from '../../domain/entities/OutboxEvent';
 import { JobQueue } from '../queue';
 import { logger } from '../observability';
+import { assertSafeWebhookUrl } from '../security/ssrfGuard';
 
 export interface WebhookJobPayload {
   deliveryId: string;
@@ -13,7 +14,7 @@ export interface WebhookJobPayload {
   orgId: string;
   eventType: string;
   payload: Record<string, unknown>;
-  secret: string;
+  secret?: string;
   url: string;
 }
 
@@ -41,7 +42,20 @@ export class WebhookDispatcher {
   ) {}
 
   async deliver(job: WebhookJobPayload): Promise<void> {
-    const { timestamp, header: sigHeader } = signWebhookPayload(job.payload, job.secret);
+    // Re-validate URL at delivery time to defend against DNS rebinding / SSRF
+    await assertSafeWebhookUrl(job.url);
+
+    // Resolve signing secret from repository at delivery time (avoids persisting secrets in jobs table)
+    let signingSecret = job.secret;
+    if (!signingSecret) {
+      const endpoint = await this.webhookRepository.findEndpointById(job.endpointId, job.orgId);
+      if (!endpoint) {
+        throw new Error('Webhook endpoint no longer exists');
+      }
+      signingSecret = endpoint.secret;
+    }
+
+    const { timestamp, header: sigHeader } = signWebhookPayload(job.payload, signingSecret);
     const bodyString = JSON.stringify(job.payload);
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -58,6 +72,7 @@ export class WebhookDispatcher {
         method: 'POST',
         headers,
         body: bodyString,
+        redirect: 'error',
         signal: AbortSignal.timeout(10000),
       });
 
@@ -149,12 +164,16 @@ export class WebhookDispatcher {
 
     await this.webhookRepository.saveDelivery(delivery);
 
+    // Re-validate endpoint URL against SSRF before sending test ping
+    await assertSafeWebhookUrl(endpoint.url);
+
     const start = Date.now();
     try {
       const res = await fetch(endpoint.url, {
         method: 'POST',
         headers: delivery.requestHeaders,
         body: JSON.stringify(pingPayload),
+        redirect: 'error',
         signal: AbortSignal.timeout(10000),
       });
 
@@ -248,7 +267,6 @@ export class WebhookDispatcher {
           orgId,
           eventType: event.eventType,
           payload: event.payload,
-          secret: ep.secret,
           url: ep.url,
         },
         { maxAttempts: 10 }

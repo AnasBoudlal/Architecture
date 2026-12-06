@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { userApi } from '../api/userApi';
 import { toast } from 'sonner';
 import axios from 'axios';
+import { LiquidGlass } from '@/components/ui/liquid-glass';
 
 export function CreateUserForm() {
   const [name, setName] = useState('');
@@ -32,11 +33,12 @@ export function CreateUserForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-8">
-      <h3 className="text-lg font-medium text-black mb-4">Add New User</h3>
+    <LiquidGlass variant="panel" radius={24} className="rounded-3xl mb-8">
+      <form onSubmit={handleSubmit} className="p-6">
+      <h3 className="text-lg font-semibold text-foreground mb-4">Add New User</h3>
       <div className="grid grid-cols-1 gap-y-6 gap-x-4 sm:grid-cols-6">
         <div className="sm:col-span-3">
-          <label htmlFor="name" className="block text-sm font-medium text-gray-700">
+          <label htmlFor="name" className="block text-sm font-medium text-foreground/80">
             Name
           </label>
           <div className="mt-1">
@@ -46,7 +48,7 @@ export function CreateUserForm() {
               id="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="shadow-sm focus:ring-black focus:border-black block w-full sm:text-sm border-gray-300 rounded-md p-2 border"
+              className="liquid-input block w-full sm:text-sm rounded-xl px-3 py-2 text-foreground"
               placeholder="Jane Doe"
               required
             />
@@ -54,7 +56,7 @@ export function CreateUserForm() {
         </div>
 
         <div className="sm:col-span-3">
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700">
+          <label htmlFor="email" className="block text-sm font-medium text-foreground/80">
             Email address
           </label>
           <div className="mt-1">
@@ -64,7 +66,7 @@ export function CreateUserForm() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="shadow-sm focus:ring-black focus:border-black block w-full sm:text-sm border-gray-300 rounded-md p-2 border"
+              className="liquid-input block w-full sm:text-sm rounded-xl px-3 py-2 text-foreground"
               placeholder="jane@example.com"
               required
             />
@@ -75,11 +77,12 @@ export function CreateUserForm() {
         <button
           type="submit"
           disabled={mutation.isPending}
-          className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-black hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 disabled:opacity-50 transition-colors"
+          className="inline-flex items-center px-5 py-2.5 border border-transparent text-sm font-medium rounded-xl shadow-md text-white bg-black/90 hover:bg-black disabled:opacity-50 transition-all"
         >
           {mutation.isPending ? 'Saving...' : 'Save User'}
         </button>
       </div>
     </form>
+    </LiquidGlass>
   );
 }

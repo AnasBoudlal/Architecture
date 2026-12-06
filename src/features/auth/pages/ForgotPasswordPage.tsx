@@ -4,6 +4,7 @@ import { authApi } from '../api/authApi';
 import { apiErrorMessage } from '@/lib/errors';
 import { toast } from 'sonner';
 import { Loader2, ArrowLeft, MailCheck } from 'lucide-react';
+import { LiquidGlass } from '@/components/ui/liquid-glass';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -41,8 +42,8 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-200 w-full max-w-md">
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <LiquidGlass variant="panel" radius={30} depth={1.65} blur={4.0} dispersion={1.1} className="p-8 rounded-[30px] w-full max-w-md">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold text-black">Forgot Password</h1>
           <p className="text-gray-500 mt-2 text-sm">
@@ -85,19 +86,19 @@ export function ForgotPasswordPage() {
                   setEmail(e.target.value);
                   if (error) setError('');
                 }}
-                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-black focus:border-black outline-none transition-colors ${
-                  error ? 'border-red-500' : 'border-gray-300'
+                className={`liquid-input w-full px-4 py-2.5 rounded-2xl text-sm ${
+                  error ? 'border-red-500' : ''
                 }`}
                 placeholder="you@example.com"
                 disabled={isLoading}
               />
-              {error && <p className="text-red-500 text-sm mt-1">{error}</p>}
+              {error && <p className="text-red-700 dark:text-red-300 text-xs font-semibold mt-1">{error}</p>}
             </div>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full bg-black text-white py-2.5 rounded-lg font-medium hover:bg-gray-800 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              className="liquid-btn-primary w-full py-2.5 rounded-2xl font-semibold flex items-center justify-center gap-2 cursor-pointer"
             >
               {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
               Send reset link
@@ -114,7 +115,7 @@ export function ForgotPasswordPage() {
             </div>
           </form>
         )}
-      </div>
+      </LiquidGlass>
     </div>
   );
 }

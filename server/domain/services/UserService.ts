@@ -48,8 +48,8 @@ export class UserService {
       throw new BusinessException('User with this email already exists');
     }
 
-    // Provision new user
-    const user = await User.create(name, email, `unusable-${Date.now()}-${Math.random()}`, 'user');
+    // Provision new user with cryptographically random unusable password
+    const user = await User.create(name, email, `unusable-${crypto.randomBytes(24).toString('hex')}`, 'user');
     user.orgId = orgId;
     await this.userRepository.save(user);
 
@@ -90,6 +90,15 @@ export class UserService {
         if (adminCount <= 1) {
           throw new BusinessException('Cannot deactivate the sole admin of the workspace');
         }
+      }
+
+      // Cross-tenant safety: a workspace admin MUST NOT globally deactivate a user
+      // who belongs to other workspaces (prevents cross-tenant account sabotage).
+      const userMemberships = await this.membershipRepository.findAllByUser(id);
+      if (userMemberships.length > 1) {
+        throw new BusinessException(
+          'Cannot globally deactivate a member who belongs to multiple workspaces. Remove them from this workspace instead.'
+        );
       }
     } else {
       if (user.orgId !== orgId) throw new NotFoundException('User not found');

@@ -20,12 +20,13 @@ export function getActiveOrgId(): string | null {
 
 export function setActiveOrgId(orgId: string | null): void {
   if (typeof window === 'undefined') return;
+  const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
   if (orgId) {
     localStorage.setItem(ACTIVE_ORG_STORAGE_KEY, orgId);
-    document.cookie = `active_org_id=${orgId}; path=/; max-age=2592000; SameSite=Lax`;
+    document.cookie = `active_org_id=${encodeURIComponent(orgId)}; path=/; max-age=2592000; SameSite=Lax${secureFlag}`;
   } else {
     localStorage.removeItem(ACTIVE_ORG_STORAGE_KEY);
-    document.cookie = `active_org_id=; path=/; max-age=0; SameSite=Lax`;
+    document.cookie = `active_org_id=; path=/; max-age=0; SameSite=Lax${secureFlag}`;
   }
 }
 
@@ -74,7 +75,13 @@ apiClient.interceptors.response.use(
     // 2. Automatic session refresh on 401:
     // Skip if already retried, or if this request was itself an auth attempt
     const url = originalRequest?.url ?? '';
-    const isAuthRoute = url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/refresh');
+    const isAuthRoute =
+      url.includes('/auth/login') ||
+      url.includes('/auth/register') ||
+      url.includes('/auth/refresh') ||
+      url.includes('/auth/2fa/verify') ||
+      url.includes('/auth/passkey/login/verify') ||
+      url.includes('/auth/logout');
 
     if (status === 401 && originalRequest && !originalRequest._retry && !isAuthRoute) {
       originalRequest._retry = true;

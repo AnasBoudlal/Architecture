@@ -4,6 +4,7 @@ import { billingApi, BillingPlan } from '../api/billingApi';
 import { toast } from 'sonner';
 import { Loader2, Check, ArrowLeft } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/errors';
+import { LiquidGlass } from '@/components/ui/liquid-glass';
 
 interface PricingPageProps {
   onBack?: () => void;
@@ -54,26 +55,29 @@ export function PricingPage({ onBack }: PricingPageProps) {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-4">
+    <div className="min-h-screen py-12 px-4">
       <div className="max-w-5xl mx-auto">
         {onBack && (
-          <button onClick={onBack} className="flex items-center gap-2 text-sm text-gray-600 hover:text-black mb-8">
+          <button onClick={onBack} className="liquid-glass-pill inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm text-gray-700 hover:text-black mb-8">
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
         )}
         <div className="text-center mb-10">
           <h1 className="text-3xl font-bold text-black">Pricing</h1>
-          <p className="text-gray-500 mt-2">Start free, upgrade when you grow.</p>
+          <p className="text-gray-600 mt-2">Start free, upgrade when you grow.</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {TIERS.map((tier) => {
             const isCurrent = currentPlan === tier.plan;
             const isPending = pendingPlan === tier.plan;
             return (
-              <div
+              <LiquidGlass
                 key={tier.plan}
-                className={`bg-white p-6 rounded-2xl border shadow-sm flex flex-col ${
-                  tier.plan === 'pro' ? 'border-black' : 'border-gray-200'
+                variant={tier.plan === 'pro' ? 'panel' : 'card'}
+                radius={28}
+                depth={tier.plan === 'pro' ? 1.8 : 1.45}
+                className={`p-6 rounded-[28px] flex flex-col ${
+                  tier.plan === 'pro' ? 'ring-2 ring-slate-900/20' : ''
                 }`}
               >
                 <h2 className="text-lg font-semibold text-black capitalize">{tier.plan}</h2>
@@ -95,14 +99,14 @@ export function PricingPage({ onBack }: PricingPageProps) {
                     <button
                       onClick={() => choose(tier.plan)}
                       disabled={isPending}
-                      className="w-full bg-black text-white py-2.5 rounded-lg font-medium hover:bg-gray-800 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                      className="liquid-btn-primary w-full py-2.5 rounded-2xl font-semibold flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                      Upgrade to {tier.plan}
+                      Upgrade to {tier.plan === 'pro' ? 'Pro' : 'Enterprise'}
                     </button>
                   )}
                 </div>
-              </div>
+              </LiquidGlass>
             );
           })}
         </div>

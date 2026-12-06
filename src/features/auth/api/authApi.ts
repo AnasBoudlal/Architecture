@@ -7,22 +7,52 @@ export interface AuthUser {
   name: string;
   email: string;
   role: UserRole;
+  orgId?: string;
 }
 
 export interface AuthResponse {
-  id: string;
-  name: string;
-  email: string;
-  role: UserRole;
-  // Added by the SaaS auth upgrade (backward-compatible: optional here, the
-  // login/register pages ignore them; sessions live in httpOnly cookies).
+  id?: string;
+  name?: string;
+  email?: string;
+  role?: UserRole;
   emailVerified?: boolean;
   orgId?: string;
+  mfaRequired?: boolean;
+  mfaToken?: string;
+}
+
+export interface TwoFactorSetupResponse {
+  secret: string;
+  uri: string;
+  recoveryCodes: string[];
 }
 
 export const authApi = {
   login: async (email: string, password: string): Promise<AuthResponse> => {
     const response = await apiClient.post('/auth/login', { email, password });
+    return response.data;
+  },
+
+  verify2Fa: async (code: string, mfaToken?: string): Promise<AuthResponse> => {
+    const response = await apiClient.post('/auth/2fa/verify', {
+      code,
+      ...(mfaToken ? { mfaToken } : {}),
+    });
+    return response.data;
+  },
+
+  setup2Fa: async (): Promise<TwoFactorSetupResponse> => {
+    const response = await apiClient.post('/auth/2fa/setup');
+    return response.data;
+  },
+
+  enable2Fa: async (code: string): Promise<{ message: string }> => {
+    const response = await apiClient.post('/auth/2fa/enable', { code });
+    return response.data;
+  },
+
+  disable2Fa: async (password: string, code: string): Promise<{ message: string }> => {
+    const response = await apiClient.post('/auth/2fa/disable', { password, code });
     return response.data;
   },
 

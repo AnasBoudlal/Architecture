@@ -16,6 +16,12 @@ import {
   paginateWithCursor,
   decodeCursor,
 } from '../../lib/pagination';
+import { assertSafeWebhookUrl } from '../../infrastructure/security/ssrfGuard';
+
+function maskWebhookSecret(secret: string): string {
+  if (!secret || secret.length <= 10) return 'whsec_••••••••';
+  return `${secret.slice(0, 10)}••••••••••••`;
+}
 
 export class WebhookController {
   constructor(
@@ -32,7 +38,7 @@ export class WebhookController {
         id: ep.id,
         orgId: ep.orgId,
         url: ep.url,
-        secret: ep.secret,
+        secret: maskWebhookSecret(ep.secret),
         description: ep.description,
         events: ep.events,
         isActive: ep.isActive,
@@ -85,6 +91,8 @@ export class WebhookController {
       }
 
       const dto = parsed.data;
+      await assertSafeWebhookUrl(dto.url);
+
       const endpoint = WebhookEndpoint.create(
         r.tenant.orgId,
         dto.url,
@@ -137,7 +145,7 @@ export class WebhookController {
         id: endpoint.id,
         orgId: endpoint.orgId,
         url: endpoint.url,
-        secret: endpoint.secret,
+        secret: maskWebhookSecret(endpoint.secret),
         description: endpoint.description,
         events: endpoint.events,
         isActive: endpoint.isActive,
@@ -205,8 +213,10 @@ export class WebhookController {
     try {
       const r = req as TenantRequest;
       const endpointId = req.params.id || (req.query.endpointId as string) || undefined;
-      const limit = req.query.limit ? Math.min(parseInt(req.query.limit as string, 10), 100) : 50;
-      const offset = req.query.offset ? parseInt(req.query.offset as string, 10) : 0;
+      const rawLimit = req.query.limit ? parseInt(String(req.query.limit), 10) : 50;
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
+      const rawOffset = req.query.offset ? parseInt(String(req.query.offset), 10) : 0;
+      const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
 
       const deliveries = await this.webhookRepository.listDeliveries(
         r.tenant.orgId,
@@ -270,7 +280,7 @@ export class WebhookController {
         error: null,
       });
 
-      // Enqueue job for delivery with 10 max attempts
+      // Enqueue job for delivery with 10 max attempts (secret resolved at delivery time)
       await this.jobQueue.enqueue(
         'webhook.deliver',
         {
@@ -279,7 +289,6 @@ export class WebhookController {
           orgId: r.tenant.orgId,
           eventType: delivery.eventType,
           payload: delivery.payload,
-          secret: endpoint.secret,
           url: endpoint.url,
         },
         { maxAttempts: 10 }

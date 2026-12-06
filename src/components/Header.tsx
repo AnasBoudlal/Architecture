@@ -11,9 +11,14 @@ import {
   Search,
   MoreHorizontal,
   X,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router';
+import { useTheme } from 'next-themes';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { LiquidGlass } from '@/components/ui/liquid-glass';
 
 // Self-navigating via the router.
 // Floating desktop glass pill + mobile bottom tab pill styled in the project's
@@ -23,32 +28,35 @@ export function Header() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [isVisible, setIsVisible] = useState(true);
-  const [lastScrollY, setLastScrollY] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { resolvedTheme, setTheme } = useTheme();
+  const { isArabic, toggleLang } = useLanguage();
+  const isDark = resolvedTheme === 'dark';
 
-  // Hide on scroll down / show on scroll up
-  useEffect(() => {
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY;
-      if (currentScrollY < 15) {
-        setIsVisible(true);
-      } else if (currentScrollY > lastScrollY && currentScrollY > 60) {
-        setIsVisible(false);
-      } else if (currentScrollY < lastScrollY) {
-        setIsVisible(true);
-      }
-      setLastScrollY(currentScrollY);
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [lastScrollY]);
+  const toggleTheme = () => {
+    setTheme(isDark ? 'light' : 'dark');
+  };
 
   // Close mobile drawer on route change
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
+
+  const handleSearchClick = () => {
+    if (location.pathname === '/docs') {
+      const input = document.getElementById('docs-search') as HTMLInputElement | null;
+      if (input) {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        input.focus();
+      }
+      return;
+    }
+    navigate('/docs');
+    setTimeout(() => {
+      const input = document.getElementById('docs-search') as HTMLInputElement | null;
+      input?.focus();
+    }, 250);
+  };
 
   const goHome = () => navigate('/');
   const goToDocs = () => navigate('/docs');
@@ -58,28 +66,28 @@ export function Header() {
   const goToBilling = () => navigate('/billing');
   const goToProfile = () => navigate('/profile');
 
-  // Desktop navigation items
+  // Desktop navigation items (bilingual EN/FR + Arabic)
   const navLinks = [
-    { label: 'Documentation', path: '/docs', icon: BookOpen, onClick: goToDocs },
-    { label: 'Workspaces', path: '/workspaces', icon: Building2, onClick: goToWorkspaces },
-    { label: 'API Keys', path: '/api-keys', icon: KeyRound, onClick: goToApiKeys },
+    { label: isArabic ? 'التوثيق' : 'Documentation', path: '/docs', icon: BookOpen, onClick: goToDocs },
+    { label: isArabic ? 'مساحات العمل' : 'Workspaces', path: '/workspaces', icon: Building2, onClick: goToWorkspaces },
+    { label: isArabic ? 'مفاتيح API' : 'API Keys', path: '/api-keys', icon: KeyRound, onClick: goToApiKeys },
     ...(user?.role === 'admin'
-      ? [{ label: 'Audit Logs', path: '/admin/audit-logs', icon: ShieldCheck, onClick: goToAuditLogs }]
+      ? [{ label: isArabic ? 'سجل التدقيق' : 'Audit Logs', path: '/admin/audit-logs', icon: ShieldCheck, onClick: goToAuditLogs }]
       : []),
-    { label: 'Billing', path: '/billing', icon: CreditCard, onClick: goToBilling },
-    { label: 'Settings', path: '/profile', icon: Settings, onClick: goToProfile },
+    { label: isArabic ? 'الفوترة' : 'Billing', path: '/billing', icon: CreditCard, onClick: goToBilling },
+    { label: isArabic ? 'الإعدادات' : 'Settings', path: '/profile', icon: Settings, onClick: goToProfile },
   ];
 
   // Mobile bottom pill items (5-6 items to avoid overflow)
   const isMoreActive = location.pathname === '/profile' || location.pathname === '/admin/audit-logs';
   const mobileItems = [
-    { label: 'Home', path: '/', icon: House, onClick: goHome },
-    { label: 'Docs', path: '/docs', icon: BookOpen, onClick: goToDocs },
-    { label: 'Workspaces', path: '/workspaces', icon: Building2, onClick: goToWorkspaces },
-    { label: 'API Keys', path: '/api-keys', icon: KeyRound, onClick: goToApiKeys },
-    { label: 'Billing', path: '/billing', icon: CreditCard, onClick: goToBilling },
+    { label: isArabic ? 'الرئيسية' : 'Home', path: '/', icon: House, onClick: goHome },
+    { label: isArabic ? 'التوثيق' : 'Docs', path: '/docs', icon: BookOpen, onClick: goToDocs },
+    { label: isArabic ? 'المساحات' : 'Workspaces', path: '/workspaces', icon: Building2, onClick: goToWorkspaces },
+    { label: isArabic ? 'المفاتيح' : 'API Keys', path: '/api-keys', icon: KeyRound, onClick: goToApiKeys },
+    { label: isArabic ? 'الفوترة' : 'Billing', path: '/billing', icon: CreditCard, onClick: goToBilling },
     {
-      label: 'More',
+      label: isArabic ? 'المزيد' : 'More',
       path: null,
       icon: MoreHorizontal,
       onClick: () => setMobileMenuOpen((prev) => !prev),
@@ -89,37 +97,39 @@ export function Header() {
   return (
     <>
       {/* ========================================================================= */}
-      {/* DESKTOP FLOATING NAVBAR (PROJECT CHARTE GRAPHIQUE)                         */}
+      {/* DESKTOP FLOATING NAVBAR (VASO LIQUID GLASS — ALWAYS ACCESSIBLE)           */}
       {/* ========================================================================= */}
-      <header
-        className="fixed top-0 left-0 right-0 z-50 hidden md:block pointer-events-none"
-        style={{
-          transform: isVisible ? 'translateY(0)' : 'translateY(-120%)',
-          transition: 'transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
-        }}
-      >
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-6">
-          <nav
-            aria-label="Main navigation"
-            className="pointer-events-auto relative flex items-center justify-between h-14 px-4 sm:px-5 rounded-xl border border-gray-200/90 backdrop-blur-[32px] saturate-[200%] bg-white/90 shadow-[0_1px_4px_rgba(0,0,0,0.05)]"
+      <header className="fixed top-0 left-0 right-0 z-50 hidden md:block pointer-events-none">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-4">
+          <LiquidGlass
+            variant="bar"
+            radius={22}
+            depth={1.6}
+            blur={2.8}
+            dispersion={1.0}
+            className="pointer-events-auto rounded-[22px]"
           >
+            <nav
+              aria-label="Main navigation"
+              className="flex items-center justify-between gap-2 h-14 px-3 lg:px-4"
+            >
             {/* Left: Brand Logo */}
             <button
               onClick={goHome}
-              className="flex items-center gap-2.5 hover:opacity-80 transition-opacity cursor-pointer group shrink-0 whitespace-nowrap"
+              className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer group shrink-0 whitespace-nowrap"
             >
               <img
                 src="/logo.png"
                 alt="Clean Architecture Logo"
                 className="w-7 h-7 rounded-lg object-contain shadow-xs transition-transform group-hover:scale-105"
               />
-              <span className="font-bold text-black text-sm tracking-tight whitespace-nowrap">
+              <span className="font-bold text-slate-950 dark:text-white text-xs lg:text-sm tracking-tight whitespace-nowrap">
                 Clean Architecture
               </span>
             </button>
 
-            {/* Center: Centered Navigation Links (All single-line whitespace-nowrap) */}
-            <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-0.5 lg:gap-1 whitespace-nowrap">
+            {/* Center: Flex-centered Navigation Links (Zero overlap even for Admin with 6 tabs) */}
+            <div className="flex-1 min-w-0 flex items-center justify-center gap-0.5 overflow-x-auto no-scrollbar">
               {navLinks.map((item) => {
                 const Icon = item.icon;
                 const isActive = location.pathname === item.path;
@@ -128,14 +138,14 @@ export function Header() {
                     key={item.path}
                     onClick={item.onClick}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`group flex items-center px-2.5 lg:px-3 py-1.5 text-xs lg:text-[13px] font-medium rounded-lg transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`group flex items-center px-2 xl:px-2.5 py-1.5 text-xs font-medium rounded-xl transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 ${
                       isActive
-                        ? 'text-black bg-black/5 font-semibold'
-                        : 'text-gray-600 hover:text-black hover:bg-black/5'
+                        ? 'liquid-glass-pill text-slate-950 dark:text-white font-semibold'
+                        : 'text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/10'
                     }`}
                   >
                     <span
-                      className={`inline-flex items-center justify-center overflow-hidden transition-all duration-200 shrink-0 ${
+                      className={`hidden 2xl:inline-flex items-center justify-center overflow-hidden transition-all duration-200 shrink-0 ${
                         isActive
                           ? 'w-4 opacity-100 mr-1.5'
                           : 'w-0 opacity-0 group-hover:w-4 group-hover:opacity-100 group-hover:mr-1.5'
@@ -149,30 +159,51 @@ export function Header() {
               })}
 
               {/* Divider */}
-              <div className="w-px h-4 mx-1 bg-gray-200 shrink-0" />
+              <div className="w-px h-4 mx-1 bg-slate-900/15 dark:bg-white/20 shrink-0" />
 
               {/* Quick Search Button */}
               <button
-                onClick={goToDocs}
+                onClick={handleSearchClick}
                 aria-label="Search documentation"
-                title="Rechercher dans la documentation"
-                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-black/5 text-gray-500 hover:text-black transition-colors cursor-pointer shrink-0"
+                title="Search documentation"
+                className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-white/50 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer shrink-0"
               >
                 <Search className="w-3.5 h-3.5" />
               </button>
+
+              {/* Bilingual Arabic / FR Switcher */}
+              <button
+                onClick={toggleLang}
+                aria-label={isArabic ? 'Switch language to French' : 'التبديل إلى اللغة العربية'}
+                title={isArabic ? 'Français (LTR)' : 'العربية (RTL)'}
+                className="liquid-glass-pill h-8 px-2.5 flex items-center justify-center rounded-xl text-[11px] font-bold text-slate-900 dark:text-white cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                {isArabic ? 'FR' : 'عربي'}
+              </button>
+
+              {/* Light / Dark Theme Toggle */}
+              <button
+                onClick={toggleTheme}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={isDark ? 'Light mode' : 'Dark mode'}
+                className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-white/50 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer shrink-0"
+              >
+                {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              </button>
             </div>
 
-            {/* Right: Project Charte Graphique CTA for Logout (Clean black button) */}
+            {/* Right: Liquid Glass Logout CTA */}
             <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={logout}
-                className="flex items-center gap-1.5 h-9 px-4 text-[13px] font-medium rounded-lg text-white bg-black hover:bg-gray-800 active:scale-[0.98] transition-all shadow-xs cursor-pointer whitespace-nowrap"
+                className="liquid-btn-primary flex items-center gap-1.5 h-9 px-3.5 lg:px-4 text-xs lg:text-[13px] font-medium rounded-xl cursor-pointer whitespace-nowrap"
               >
                 <LogOut className="w-3.5 h-3.5 shrink-0" />
-                <span className="whitespace-nowrap">Logout</span>
+                <span className="whitespace-nowrap">{isArabic ? 'خروج' : 'Logout'}</span>
               </button>
             </div>
           </nav>
+          </LiquidGlass>
         </div>
       </header>
 
@@ -287,8 +318,15 @@ export function Header() {
           </>
         )}
 
-        {/* The Bottom Pill Bar (Monochrome project charte graphique) */}
-        <div className="flex w-full py-1 px-1.5 rounded-full backdrop-blur-[32px] saturate-[200%] border border-gray-200/90 shadow-[0_4px_24px_rgba(0,0,0,0.06)] bg-white/90">
+        {/* The Bottom Pill Bar (Vaso Liquid Glass) */}
+        <LiquidGlass
+          variant="bar"
+          radius={999}
+          depth={1.8}
+          blur={2.6}
+          dispersion={1.2}
+          className="flex w-full py-1 px-1.5 rounded-full"
+        >
           {mobileItems.map((item) => {
             const Icon = item.icon;
             const isActive = item.path ? location.pathname === item.path : isMoreActive;
@@ -298,7 +336,7 @@ export function Header() {
                 onClick={item.onClick}
                 aria-current={isActive ? 'page' : undefined}
                 className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 min-w-0 active:scale-90 transition-all cursor-pointer whitespace-nowrap ${
-                  isActive ? 'text-black font-bold' : 'text-gray-400 hover:text-gray-700'
+                  isActive ? 'text-black font-bold' : 'text-gray-500 hover:text-gray-800'
                 }`}
               >
                 <Icon className={`w-[20px] h-[20px] shrink-0 ${isActive ? 'stroke-[2.5]' : ''}`} />
@@ -311,7 +349,7 @@ export function Header() {
               </button>
             );
           })}
-        </div>
+        </LiquidGlass>
       </nav>
     </>
   );

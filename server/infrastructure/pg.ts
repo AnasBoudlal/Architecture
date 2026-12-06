@@ -6,11 +6,12 @@
  * exclusively through repository ports.
  *
  * LIFECYCLE: Lazily creates a connection pool from `DATABASE_URL`.
- * In production (`IS_PROD`), SSL is enabled with rejectUnauthorized: false
- * (compatible with hosted clouds like Neon, Supabase, AWS RDS, Render, etc).
+ * In production (`IS_PROD`), SSL verifies server certificates by default
+ * (`PG_SSL_REJECT_UNAUTHORIZED !== 'false'`) and supports a custom CA bundle
+ * via `PG_SSL_CA` for managed cloud databases.
  */
 import pg from 'pg';
-import { DATABASE_URL, IS_PROD } from '../config/index';
+import { DATABASE_URL, IS_PROD, PG_SSL_REJECT_UNAUTHORIZED, PG_SSL_CA } from '../config/index';
 
 const { Pool } = pg;
 
@@ -35,7 +36,12 @@ export function getPgPool(): pg.Pool {
 
     pool = new Pool({
       connectionString: DATABASE_URL,
-      ssl: useSsl ? { rejectUnauthorized: false } : undefined,
+      ssl: useSsl
+        ? {
+            rejectUnauthorized: PG_SSL_REJECT_UNAUTHORIZED,
+            ...(PG_SSL_CA ? { ca: PG_SSL_CA } : {}),
+          }
+        : undefined,
     });
   }
   return pool;

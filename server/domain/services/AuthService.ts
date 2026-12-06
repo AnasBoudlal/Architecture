@@ -51,6 +51,10 @@ export class AuthService {
 
   public readonly tokenService: ITokenService;
   private readonly refreshTokenTtlDays: number;
+  // Tracks consumed MFA challenge token hashes to prevent replay within TTL
+  private readonly consumedMfaTokens = new Map<string, number>();
+  // In-flight refresh rotation guard to prevent concurrent double-rotation races
+  private readonly activeRefreshes = new Set<string>();
 
   constructor(
     private readonly userRepository: IUserRepository,
@@ -266,9 +270,25 @@ export class AuthService {
       throw new BusinessException('Invalid 2FA session');
     }
 
+    const mfaHash = this.tokenService.hashToken(mfaToken);
+    const nowMs = Date.now();
+    // Prune expired consumed MFA tokens
+    if (this.consumedMfaTokens.size > 500) {
+      for (const [k, exp] of this.consumedMfaTokens) {
+        if (exp <= nowMs) this.consumedMfaTokens.delete(k);
+      }
+    }
+    if (this.consumedMfaTokens.has(mfaHash)) {
+      throw new BusinessException('2FA challenge has already been used');
+    }
+
     const user = await this.userRepository.findById(payload.userId);
     if (!user || !user.isActive) {
       throw new BusinessException('User not found or account is disabled');
+    }
+    if (user.isLocked()) {
+      const minutes = Math.ceil((user.lockedUntil!.getTime() - nowMs) / 60000);
+      throw new BusinessException(`Account is locked. Try again in ${minutes} minutes`);
     }
 
     const record = await this.twoFactorRepository.findByUserId(user.id);
@@ -288,8 +308,14 @@ export class AuthService {
     }
 
     if (!isValid) {
+      user.recordFailedAttempt();
+      await this.userRepository.save(user);
       throw new BusinessException('Invalid two-factor code or recovery code');
     }
+
+    this.consumedMfaTokens.set(mfaHash, nowMs + 15 * 60_000);
+    user.resetFailedAttempts();
+    await this.userRepository.save(user);
 
     const org = await this.ensureOrg(user);
     const tokens = await this.issueSession(user.id, user, ip);
@@ -301,29 +327,38 @@ export class AuthService {
   // replacement. Presenting an already-revoked token means it was stolen
   // (the legitimate client moved on) -> revoke the WHOLE chain immediately.
   async refreshSession(refreshToken: string, ip?: string): Promise<AuthSuccessResult> {
-    const row = await this.tokenStore.findRefreshByHash(this.tokenService.hashToken(refreshToken));
-    if (!row) throw new BusinessException('Invalid session');
-    if (row.expiresAt.getTime() < Date.now()) throw new BusinessException('Session expired');
-
-    if (row.revokedAt) {
-      if (row.replacedBy) {
-        // Token was rotated already and someone replayed it: assume theft.
-        await this.tokenStore.revokeAllForUser(row.userId);
-        throw new BusinessException('Session compromised. All sessions revoked — please log in again.');
-      }
-      throw new BusinessException('Invalid session');
+    const tokenHash = this.tokenService.hashToken(refreshToken);
+    if (this.activeRefreshes.has(tokenHash)) {
+      throw new BusinessException('Session refresh already in progress');
     }
+    this.activeRefreshes.add(tokenHash);
+    try {
+      const row = await this.tokenStore.findRefreshByHash(tokenHash);
+      if (!row) throw new BusinessException('Invalid session');
+      if (row.expiresAt.getTime() < Date.now()) throw new BusinessException('Session expired');
 
-    const user = await this.userRepository.findById(row.userId);
-    if (!user) throw new BusinessException('Invalid session');
-    if (!user.isActive) throw new BusinessException('Account is disabled');
+      if (row.revokedAt) {
+        if (row.replacedBy) {
+          // Token was rotated already and someone replayed it: assume theft.
+          await this.tokenStore.revokeAllForUser(row.userId);
+          throw new BusinessException('Session compromised. All sessions revoked — please log in again.');
+        }
+        throw new BusinessException('Invalid session');
+      }
 
-    const tokens = await this.issueSession(user.id, user, ip);
-    const next = await this.tokenStore.findRefreshByHash(this.tokenService.hashToken(tokens.refresh));
-    await this.tokenStore.revokeRefresh(row.id, next?.id ?? null);
+      const user = await this.userRepository.findById(row.userId);
+      if (!user) throw new BusinessException('Invalid session');
+      if (!user.isActive) throw new BusinessException('Account is disabled');
 
-    const org = await this.ensureOrg(user);
-    return { user, org, tokens };
+      const tokens = await this.issueSession(user.id, user, ip);
+      const next = await this.tokenStore.findRefreshByHash(this.tokenService.hashToken(tokens.refresh));
+      await this.tokenStore.revokeRefresh(row.id, next?.id ?? null);
+
+      const org = await this.ensureOrg(user);
+      return { user, org, tokens };
+    } finally {
+      this.activeRefreshes.delete(tokenHash);
+    }
   }
 
   /** Idempotent: revoking an unknown/absent token still succeeds. */

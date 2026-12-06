@@ -141,6 +141,10 @@ export class PasskeyService {
     if (!user || !user.isActive) {
       throw new BusinessException('Account is inactive or disabled');
     }
+    if (user.isLocked()) {
+      const minutes = Math.ceil((user.lockedUntil!.getTime() - Date.now()) / 60000);
+      throw new BusinessException(`Account is locked. Try again in ${minutes} minutes`);
+    }
 
     let verification;
     try {

@@ -1,6 +1,6 @@
-Clean Architecture Starter
+# Clean Architecture — Production SaaS Boilerplate
 
-Nexora is a clean, full-stack SaaS starter with React and Node. Built with Clean Architecture and DDD principles for apps that need to scale.
+Clean Architecture is a production-hardened, full-stack multi-tenant SaaS boilerplate built with React 19, TypeScript, Express, Vaso Liquid Glass UI, and strict Clean Architecture / DDD boundaries.
 
 ## What's inside
 
@@ -15,8 +15,9 @@ Nexora is a clean, full-stack SaaS starter with React and Node. Built with Clean
 - **Role-Based Access Control**: First user is admin, subsequent users are regular users. Admin-only endpoints protected.
 - **Enhanced Security**: Helmet (CSP), CORS with allowlist, rate limiting, account lockout, JWT required at startup in prod.
 - **Type-safe**: Zod for validation on both ends, strict TypeScript mode.
-- **Modern UI**: React 19, Tailwind 4, Shadcn, and TanStack Query.
-- **Tested**: 92 tests (services, middleware, tripwire, adapters, billing, router, forms, queue). Full map in [ARCHITECTURE.md](./ARCHITECTURE.md).
+- **Modern UI & Bilingual Docs**: React 19, Tailwind 4, Vaso Liquid Glass UI, TanStack Query, and unified bilingual (`FR` + Arabic `RTL`) documentation at `/docs` with 6 interactive Archify 3.3 diagrams.
+- **Boilerplate CLI Tools**: `npm run doctor`, `npm run seed`, `npm run db:reset`, `npm run gen:feature`, and `npm run tunnel`.
+- **Tested**: 289 tests across 48 test suites (domain services, middleware, architecture & tenancy tripwires, dual SQLite/Postgres adapters, billing, router, security regression, passkeys, webhooks). Full map in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## Enterprise Architecture Blueprint
 
@@ -125,7 +126,7 @@ npm run test:coverage
 
 ## Project Stats
 
-- **274 tests passing across 46 test suites** (services, middleware, tripwire, adapters, billing, router, forms, queue, passkeys, webhooks)
+- **289 tests passing across 48 test suites** (architecture guard, tenancy guard, security audit regression, services, middleware, adapters, billing, router, passkeys, webhooks)
 - **Strict TypeScript** with full type safety
 - **Lint passing** with no errors
 - **New here?** AI agents: read [SAAS_KICKOFF.md](./SAAS_KICKOFF.md) first. Humans: [SAAS_SCENARIO.md](./SAAS_SCENARIO.md) walks a full SaaS build on this base.

@@ -45,6 +45,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/errors';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import {
   Webhook,
   Plus,
@@ -68,6 +69,8 @@ function generateRandomSecret(): string {
 
 export function WorkspaceWebhooksSection() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [url, setUrl] = useState('');
   const [description, setDescription] = useState('');
@@ -75,6 +78,7 @@ export function WorkspaceWebhooksSection() {
   const [eventsInput, setEventsInput] = useState('user.*, billing.*, org.*');
   const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
   const [copiedSecretId, setCopiedSecretId] = useState<string | null>(null);
+  const [createdSecretBanner, setCreatedSecretBanner] = useState<{ url: string; secret: string } | null>(null);
 
   // Deliveries modal state
   const [selectedEndpoint, setSelectedEndpoint] = useState<WebhookEndpoint | null>(null);
@@ -83,6 +87,7 @@ export function WorkspaceWebhooksSection() {
   const { data: endpoints = [], isLoading } = useQuery({
     queryKey: ['webhooks'],
     queryFn: webhooksApi.list,
+    enabled: isAdmin,
   });
 
   const { data: deliveries = [], isLoading: isLoadingDeliveries, refetch: refetchDeliveries } = useQuery({
@@ -93,8 +98,9 @@ export function WorkspaceWebhooksSection() {
 
   const createMutation = useMutation({
     mutationFn: webhooksApi.create,
-    onSuccess: () => {
-      toast.success('Webhook endpoint registered');
+    onSuccess: (created) => {
+      toast.success('Webhook endpoint registered — copy your signing secret now');
+      setCreatedSecretBanner({ url: created.url, secret: created.secret });
       setIsAddOpen(false);
       setUrl('');
       setDescription('');
@@ -186,7 +192,7 @@ export function WorkspaceWebhooksSection() {
 
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
           <DialogTrigger asChild>
-            <Button size="sm" className="gap-2">
+            <Button size="sm" disabled={!isAdmin} className="gap-2">
               <Plus className="h-4 w-4" /> Add Webhook
             </Button>
           </DialogTrigger>
@@ -285,6 +291,33 @@ export function WorkspaceWebhooksSection() {
       </CardHeader>
 
       <CardContent>
+        {createdSecretBanner && (
+          <div className="mb-4 rounded-xl border border-amber-300/80 bg-amber-50/80 backdrop-blur-sm p-4 text-xs space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-amber-950">
+                Save your signing secret for {createdSecretBanner.url} (shown once)
+              </span>
+              <button
+                type="button"
+                onClick={() => setCreatedSecretBanner(null)}
+                className="text-amber-800 hover:text-amber-950 font-medium cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+            <div className="flex items-center gap-2 font-mono bg-white/90 px-3 py-2 rounded-lg border border-amber-200">
+              <span className="truncate flex-1">{createdSecretBanner.secret}</span>
+              <button
+                type="button"
+                onClick={() => copySecret(createdSecretBanner.secret, 'created-banner')}
+                className="text-amber-900 hover:text-black shrink-0 cursor-pointer"
+                aria-label="Copy newly created signing secret"
+              >
+                <Copy className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
         {isLoading ? (
           <div className="py-8 text-center text-sm text-muted-foreground">
             Loading webhook endpoints...

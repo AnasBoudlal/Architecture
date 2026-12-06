@@ -1,4 +1,4 @@
-import { DATABASE_URL } from '../../config/index';
+import { DATABASE_URL, IS_TEST } from '../../config/index';
 import { SqliteUserRepository } from '../repositories/SqliteUserRepository';
 import { PgUserRepository } from '../repositories/PgUserRepository';
 import { SqliteTokenStore } from '../repositories/SqliteTokenStore';
@@ -14,10 +14,14 @@ import { defaultPasswordHasher } from '../security/BcryptPasswordHasher';
 import { defaultTokenService } from '../security/JwtTokenService';
 import { User } from '../../domain/entities/User';
 import { AuthService } from '../../domain/services/AuthService';
+import { OAuthService } from '../../domain/services/OAuthService';
+import { audit } from '../audit';
 
 // Initialize default domain ports in composition root
 User.setDefaultHasher(defaultPasswordHasher);
 AuthService.setDefaultTokenService(defaultTokenService);
+OAuthService.setDefaultAuditLogger(audit);
+OAuthService.setDefaultAllowDevMock(IS_TEST);
 
 export const passwordHasher = defaultPasswordHasher;
 export const tokenService = defaultTokenService;

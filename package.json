@@ -1,7 +1,7 @@
 {
-  "name": "test-architecture",
+  "name": "clean-architecture-saas-boilerplate",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -11,7 +11,11 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
+    "doctor": "tsx scripts/doctor.ts",
+    "seed": "tsx scripts/seed.ts",
+    "db:reset": "tsx scripts/reset-db.ts",
     "gen:feature": "tsx scripts/gen-feature.ts",
+    "tunnel": "cloudflared tunnel --url http://localhost:40001",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
@@ -54,6 +58,7 @@
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.1",
     "tailwind-merge": "^3.5.0",
+    "vaso": "^1.1.4",
     "zod": "^4.3.6"
   },
   "devDependencies": {

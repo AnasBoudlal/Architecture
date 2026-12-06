@@ -1,8 +1,16 @@
 import { Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 import { ApiKeyService } from '../../domain/services/ApiKeyService';
 import { TenantRequest } from '../middleware/resolveTenant';
+import { ValidationException } from '../../domain/exceptions/ValidationException';
 import { audit } from '../../infrastructure/audit';
 import { parsePaginationParams, paginateWithCursor, decodeCursor } from '../../lib/pagination';
+
+const CreateApiKeySchema = z.object({
+  name: z.string().trim().min(2, 'API key name must be at least 2 characters').max(100),
+  scopes: z.array(z.string().trim().min(1).max(64)).min(1).max(32).optional(),
+  expiresInDays: z.number().int().min(1).max(3650).optional(),
+});
 
 export class ApiKeyController {
   constructor(private readonly apiKeyService: ApiKeyService) {}
@@ -58,14 +66,18 @@ export class ApiKeyController {
   create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const r = req as TenantRequest;
-      const { name, scopes, expiresInDays } = req.body || {};
+      const parsed = CreateApiKeySchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationException('Invalid API key data', parsed.error.format());
+      }
+      const { name, scopes, expiresInDays } = parsed.data;
       const actorId = r.account?.id || r.user?.userId || 'unknown';
       const { apiKey, rawKey } = await this.apiKeyService.createApiKey(
         actorId,
         r.tenant.orgId,
         name,
-        Array.isArray(scopes) ? scopes : ['*'],
-        typeof expiresInDays === 'number' ? expiresInDays : undefined
+        scopes ?? ['*'],
+        expiresInDays
       );
 
       audit('api_key.created', actorId, {

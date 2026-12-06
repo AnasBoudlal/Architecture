@@ -5,6 +5,7 @@ import { validatePassword } from '../lib/password';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/errors';
+import { LiquidGlass } from '@/components/ui/liquid-glass';
 
 import { ForgotPasswordPage } from './ForgotPasswordPage';
 
@@ -47,8 +48,8 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-200 w-full max-w-md">
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <LiquidGlass variant="panel" radius={30} className="p-8 rounded-[30px] w-full max-w-md">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold text-black">Set a new password</h1>
           <p className="text-gray-500 mt-2">All other sessions will be signed out</p>
@@ -96,7 +97,7 @@ export function ResetPasswordPage() {
             Back to sign in
           </Link>
         </div>
-      </div>
+      </LiquidGlass>
     </div>
   );
 }

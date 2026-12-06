@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import { PasskeyService } from '../../domain/services/PasskeyService';
 import { ActiveUserRequest } from '../middleware/requireActiveUser';
 import { IS_PROD, ACCESS_COOKIE_MAX_AGE_MS, REFRESH_COOKIE_MAX_AGE_MS } from '../../config/index';
@@ -20,11 +21,13 @@ const REFRESH_COOKIE = {
   path: '/',
 };
 
+const CHALLENGE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
 const CHALLENGE_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: IS_PROD,
   sameSite: 'lax' as const,
-  maxAge: 5 * 60 * 1000, // 5 minutes
+  maxAge: CHALLENGE_TTL_MS,
   path: '/',
 };
 
@@ -34,6 +37,46 @@ const CLEAR_COOKIE_OPTIONS = {
   sameSite: 'lax' as const,
   path: '/',
 };
+
+interface StoredChallenge {
+  challenge: string;
+  userId?: string;
+  expiresAt: number;
+}
+
+/**
+ * Server-side single-use WebAuthn challenge store.
+ * Prevents replay attacks against synced passkeys (whose signCount stays 0)
+ * by binding each opaque cookie handle to a one-time server challenge record
+ * that is atomically deleted upon verification.
+ */
+const challengeStore = new Map<string, StoredChallenge>();
+
+function storeChallenge(challenge: string, userId?: string): string {
+  const now = Date.now();
+  // Prune expired entries opportunistically
+  if (challengeStore.size > 1000) {
+    for (const [k, v] of challengeStore) {
+      if (v.expiresAt <= now) challengeStore.delete(k);
+    }
+  }
+  const handle = crypto.randomBytes(24).toString('base64url');
+  challengeStore.set(handle, {
+    challenge,
+    userId,
+    expiresAt: now + CHALLENGE_TTL_MS,
+  });
+  return handle;
+}
+
+function consumeChallenge(handle: string, expectedUserId?: string): string | null {
+  const entry = challengeStore.get(handle);
+  if (!entry) return null;
+  challengeStore.delete(handle); // Single-use: consume atomically
+  if (entry.expiresAt <= Date.now()) return null;
+  if (expectedUserId && entry.userId !== expectedUserId) return null;
+  return entry.challenge;
+}
 
 export class PasskeyController {
   constructor(private readonly passkeyService: PasskeyService) {}
@@ -51,7 +94,8 @@ export class PasskeyController {
         return;
       }
       const options = await this.passkeyService.generateRegistrationOptions(user);
-      res.cookie('passkey_reg_challenge', options.challenge, CHALLENGE_COOKIE_OPTIONS);
+      const handle = storeChallenge(options.challenge, user.id);
+      res.cookie('passkey_reg_challenge', handle, CHALLENGE_COOKIE_OPTIONS);
       res.json(options);
     } catch (err) {
       next(err);
@@ -65,16 +109,22 @@ export class PasskeyController {
         res.status(401).json({ message: 'Unauthorized' });
         return;
       }
-      const expectedChallenge = req.cookies?.passkey_reg_challenge;
-      if (!expectedChallenge) {
+      const handle = req.cookies?.passkey_reg_challenge;
+      if (!handle || typeof handle !== 'string') {
         res.status(400).json({ message: 'Missing or expired passkey registration challenge' });
         return;
       }
-      res.clearCookie('passkey_reg_challenge', CLEAR_COOKIE_OPTIONS);
 
-      const { response, name } = req.body;
+      const { response, name } = req.body || {};
       if (!response) {
         res.status(400).json({ message: 'Missing passkey registration response' });
+        return;
+      }
+
+      res.clearCookie('passkey_reg_challenge', CLEAR_COOKIE_OPTIONS);
+      const expectedChallenge = consumeChallenge(handle, user.id);
+      if (!expectedChallenge) {
+        res.status(400).json({ message: 'Missing or expired passkey registration challenge' });
         return;
       }
 
@@ -103,9 +153,11 @@ export class PasskeyController {
 
   getAuthenticationOptions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const email = typeof req.query.email === 'string' ? req.query.email : undefined;
+      const rawEmail = req.body?.email ?? req.query.email;
+      const email = typeof rawEmail === 'string' && rawEmail.trim() ? rawEmail.trim() : undefined;
       const options = await this.passkeyService.generateAuthenticationOptions(email);
-      res.cookie('passkey_auth_challenge', options.challenge, CHALLENGE_COOKIE_OPTIONS);
+      const handle = storeChallenge(options.challenge);
+      res.cookie('passkey_auth_challenge', handle, CHALLENGE_COOKIE_OPTIONS);
       res.json(options);
     } catch (err) {
       next(err);
@@ -114,16 +166,22 @@ export class PasskeyController {
 
   verifyAuthentication = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const expectedChallenge = req.cookies?.passkey_auth_challenge;
-      if (!expectedChallenge) {
+      const handle = req.cookies?.passkey_auth_challenge;
+      if (!handle || typeof handle !== 'string') {
         res.status(400).json({ message: 'Missing or expired passkey authentication challenge' });
         return;
       }
-      res.clearCookie('passkey_auth_challenge', CLEAR_COOKIE_OPTIONS);
 
-      const { response } = req.body;
+      const { response } = req.body || {};
       if (!response) {
         res.status(400).json({ message: 'Missing passkey authentication response' });
+        return;
+      }
+
+      res.clearCookie('passkey_auth_challenge', CLEAR_COOKIE_OPTIONS);
+      const expectedChallenge = consumeChallenge(handle);
+      if (!expectedChallenge) {
+        res.status(400).json({ message: 'Missing or expired passkey authentication challenge' });
         return;
       }
 

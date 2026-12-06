@@ -1,6 +1,7 @@
 import { ShieldAlert, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { LiquidGlass } from '@/components/ui/liquid-glass';
 
 export function Forbidden403({
   title = 'Access Forbidden',
@@ -13,13 +14,14 @@ export function Forbidden403({
 
   return (
     <div className="min-h-[70vh] flex flex-col items-center justify-center p-4 text-center">
-      <div className="w-16 h-16 rounded-full bg-red-50 border border-red-200 flex items-center justify-center text-red-600 mb-4 animate-in fade-in zoom-in duration-300">
+      <LiquidGlass variant="panel" radius={28} className="rounded-[28px] p-8 max-w-md w-full flex flex-col items-center">
+      <div className="w-16 h-16 rounded-full bg-red-50/80 border border-red-200 flex items-center justify-center text-red-600 mb-4 animate-in fade-in zoom-in duration-300">
         <ShieldAlert className="w-8 h-8" />
       </div>
       <h1 className="text-2xl font-bold tracking-tight text-gray-950 mb-2">
         {title}
       </h1>
-      <p className="text-gray-500 max-w-md mb-6 text-sm">
+      <p className="text-gray-600 max-w-md mb-6 text-sm">
         {message}
       </p>
       <div className="flex gap-3">
@@ -38,6 +40,7 @@ export function Forbidden403({
           Return to Dashboard
         </Button>
       </div>
+      </LiquidGlass>
     </div>
   );
 }
