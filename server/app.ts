@@ -31,6 +31,7 @@ import { meRoutes } from './api/routes/meRoutes';
 import { idempotency } from './api/middleware/idempotency';
 import { csrfProtection } from './api/middleware/csrf';
 import { db } from './infrastructure/database';
+import { createSeoDiscoveryRouter, createSeoSpaFallbackHandler } from './infrastructure/seo/seoMiddleware';
 
 // ============================================================================
 // Express composition root. Middleware ORDER is the request lifecycle — each
@@ -99,6 +100,10 @@ app.use('/api/billing/webhook', express.raw({ type: 'application/json' }), billi
 app.use('/api/v1/billing/webhook', express.raw({ type: 'application/json' }), billingWebhook);
 
 app.use('/api', apiLimiter);
+app.use('/api', (_req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
 
 app.use(express.json());
 app.use(cookieParser());
@@ -290,19 +295,19 @@ app.get(['/documentation', '/documentation/*'], (_req, res) => {
   res.redirect(302, '/docs');
 });
 
+// Search & AI crawler discovery endpoints (/robots.txt, /sitemap.xml, /llms.txt)
+app.use(createSeoDiscoveryRouter());
+
 // PRODUCTION LIFECYCLE: `npm run build` emits the Vite SPA into `dist/`.
-// Serve it here (with SPA fallback) so one process hosts API + frontend.
+// Serve static assets (`index: false`) and inject route-specific SEO metadata,
+// canonical links, JSON-LD, and `X-Robots-Tag` headers on HTML routes.
 // Development skips this — `server.ts` mounts Vite middleware instead.
 if (IS_PROD && !IS_VERCEL) {
   const distDir = path.resolve(process.cwd(), 'dist');
-  if (fs.existsSync(distDir)) {
-    app.use(express.static(distDir));
-    // SPA fallback: serve index.html for non-API paths only. API routes
-    // that don't match any handler must fall through to errorHandler (404),
-    // not silently return the SPA shell with status 200.
-    app.get(/^(?!\/api\/).*/, (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
+  const indexHtmlPath = path.join(distDir, 'index.html');
+  if (fs.existsSync(distDir) && fs.existsSync(indexHtmlPath)) {
+    app.use(express.static(distDir, { index: false }));
+    app.get(/^(?!\/api\/).*/, createSeoSpaFallbackHandler(indexHtmlPath));
   }
 }
 

@@ -11,7 +11,7 @@
     <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.8" /></a>
     <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white" alt="React 19" /></a>
     <a href="https://expressjs.com/"><img src="https://img.shields.io/badge/Node_%26_Express-ESM-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node & Express" /></a>
-    <a href="./server/architecture-guard.test.ts"><img src="https://img.shields.io/badge/Tests-289_Passing_(48_Suites)-10B981?style=flat-square&logo=vitest&logoColor=white" alt="289 Passing Tests" /></a>
+    <a href="./server/architecture-guard.test.ts"><img src="https://img.shields.io/badge/Tests-297_Passing_(49_Suites)-10B981?style=flat-square&logo=vitest&logoColor=white" alt="297 Passing Tests" /></a>
     <a href="https://github.com/huozhi/vaso"><img src="https://img.shields.io/badge/UI-Vaso_Liquid_Glass-0EA5E9?style=flat-square" alt="Vaso Liquid Glass UI" /></a>
   </p>
 
@@ -72,6 +72,7 @@ flowchart LR
 | **Billing & Entitlements** | Stripe Hosted Checkout & Customer Portal, raw-body HMAC webhook verification before rate limiters, unique `event_id` deduplication, seat caps, metered usage & dunning states |
 | **Async & Integrations** | **Transactional Outbox** (`outbox_events`) + lease-based **Job Queue** (`jobs`) with retries/dead-lettering, tenant-scoped **API Keys** (`sk_live_...`), signed **Outbound Webhooks** with SSRF protection (`ssrfGuard.ts`) |
 | **Security & Privacy** | Double-submit CSRF (`csrf_token` / `X-CSRF-Token`), per-caller scoped `Idempotency-Key`, Redis/in-memory IP + per-account rate limiters, production Helmet CSP, **GDPR Art. 20 JSON Export & Art. 17 30-day Purge**, PII-redacted logs & immutable Audit Log viewer |
+| **Hybrid SEO & AI Search** | Shared isomorphic SEO registry (`src/seo/seoConfig.ts`), build-time static route prerendering (`scripts/prerender-seo.ts`) + live Express HTML meta injection, `1200x630` Open Graph & Twitter Cards, Schema.org JSON-LD, dynamic `sitemap.xml` / `robots.txt` / `llms.txt`, and `X-Robots-Tag: noindex` protection on workspace/token routes |
 | **UI, Docs & i18n** | Hybrid **Vaso Liquid Glass** design system (light/dark), code-split bundles (`< 400 kB`), bilingual **French & Arabic RTL** (`29LT Azahar Display`) documentation with **6 interactive Archify 3.3 diagrams** |
 
 ---
@@ -117,8 +118,8 @@ Open **`http://localhost:40001`** in your browser:
 | `npm run gen:feature <Name>` | Scaffolds a complete tenant-isolated vertical slice (Entity, Port, SQLite + PG Repositories, Service, Controller, Routes, Migration, Tests) |
 | `npm run tunnel` | Shares your local `40001` server over HTTPS via `cloudflared tunnel` |
 | `npm run lint` | Runs strict full-project TypeScript verification (`tsc --noEmit`) |
-| `npm test` | Executes all **48 Vitest suites (289 tests)** in isolated in-memory databases |
-| `npm run build` | Builds optimized code-split Vite SPA (`dist/`) + esbuild server bundles (`dist-server/` & `api/`) |
+| `npm test` | Executes all **49 Vitest suites (297 tests)** in isolated in-memory databases |
+| `npm run build` | Builds optimized code-split Vite SPA (`dist/`), prerenders static SEO HTML shells + `sitemap.xml` / `robots.txt` / `llms.txt`, and bundles servers (`dist-server/` & `api/`) |
 | `npm start` | Runs the compiled production server (`NODE_ENV=production`) |
 
 ### Scaffolding a New Vertical Slice
@@ -146,6 +147,7 @@ Architecture/
 │   │   ├── repositories/       # 13 paired Sqlite* and Pg* adapters + SharedUserRepository facade
 │   │   ├── modules/            # Modular DI wiring (authModule, billingModule, workspaceModule, systemModule)
 │   │   ├── security/           # BcryptPasswordHasher, JwtTokenService, TotpService, ssrfGuard
+│   │   ├── seo/                # Express /robots.txt, /sitemap.xml, /llms.txt & SSR head/prerender injector
 │   │   └── webhooks/           # HMAC-signed outbound webhook dispatcher via Transactional Outbox
 │   ├── api/                    # Express transport layer (/api/v1)
 │   │   ├── middleware/         # authenticate, requireActiveUser, resolveTenant, authorize, csrf, idempotency
@@ -156,7 +158,8 @@ Architecture/
 │   ├── components/             # App shell, Header, Footer & Vaso Liquid Glass primitives
 │   ├── context/                # Bilingual FR / Arabic RTL LanguageContext
 │   ├── features/               # Feature-sliced React modules (auth, workspaces, billing, api-keys, docs...)
-│   └── router.tsx              # Code-split routes & structural auth/admin guards
+│   ├── seo/                    # Isomorphic route SEO metadata, JSON-LD, sitemap & HTML prerender engine
+│   └── router.tsx              # Code-split routes, live <head> SEO sync & structural auth/admin guards
 ├── public/
 │   ├── diagrams/               # 6 standalone interactive Archify 3.3 architecture diagrams
 │   └── fonts/                  # Self-hosted 29LT Azahar Display Arabic typography
@@ -176,6 +179,7 @@ Human code review eventually misses a dropped `org_id` filter or an accidental i
 - **[`server/tenancy-guard.test.ts`](./server/tenancy-guard.test.ts)** — Discovers every table with an `org_id` column from the live schema and fails if any SQL query omits `org_id` (without a reviewed allowlist justification) or if any tenant route omits `authenticate -> requireActiveUser -> resolveTenant`.
 - **[`server/security-audit-regression.test.ts`](./server/security-audit-regression.test.ts)** — Locks down cross-tenant deactivation, scoped idempotency keys, SSRF webhook blocking, OAuth CSRF state, RBAC seat upgrades, and single-use Passkey challenges.
 - **[`server/openapi-drift.test.ts`](./server/openapi-drift.test.ts)** — Ensures live Express routes stay synchronized with the OpenAPI specification.
+- **[`server/seo.test.ts`](./server/seo.test.ts)** — Verifies `/robots.txt`, `/sitemap.xml`, `/llms.txt`, route-specific Open Graph / JSON-LD / semantic HTML prerendering, secret-token canonical stripping, and `X-Robots-Tag: noindex` enforcement on private routes.
 
 ---
 

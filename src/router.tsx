@@ -14,6 +14,7 @@ import { UPGRADE_REQUIRED_EVENT } from '@/lib/axios';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { Forbidden403 } from '@/components/Forbidden403';
+import { applyDocumentSeo } from '@/lib/seo';
 
 // Route-level code splitting: each page is its own chunk so the initial
 // load is just shell + MainApp. Named exports need the default remap.
@@ -79,31 +80,13 @@ function Loading() {
 }
 
 /**
- * Route chrome: per-route document titles (bookmarks/SR) + scroll reset.
- * Accessibility: route changes announce via title and start at top instead
- * of preserving the previous page's scroll position.
+ * Route chrome: synchronizes per-route SEO metadata (`<title>`, description,
+ * canonical URL, Open Graph, Twitter Card, `robots`, JSON-LD) + scroll reset.
  */
-const TITLES: Record<string, string> = {
-  '/': 'Clean Architecture',
-  '/docs': 'Documentation — Clean Architecture',
-  '/login': 'Sign in — Clean Architecture',
-  '/register': 'Create account — Clean Architecture',
-  '/profile': 'Settings — Clean Architecture',
-  '/pricing': 'Pricing — Clean Architecture',
-  '/billing': 'Billing — Clean Architecture',
-  '/workspaces': 'Workspaces — Clean Architecture',
-  '/api-keys': 'API Keys — Clean Architecture',
-  '/admin/audit-logs': 'Audit Logs — Clean Architecture',
-  '/invite': 'Accept invite — Clean Architecture',
-  '/reset-password': 'Reset password — Clean Architecture',
-  '/forgot-password': 'Forgot password — Clean Architecture',
-  '/password-reset': 'Reset password — Clean Architecture',
-};
-
 function RouteChrome() {
   const { pathname } = useLocation();
   useEffect(() => {
-    document.title = TITLES[pathname] ?? 'Clean Architecture';
+    applyDocumentSeo(pathname);
     window.scrollTo(0, 0);
   }, [pathname]);
   return <Outlet />;

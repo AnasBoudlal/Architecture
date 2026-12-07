@@ -146,9 +146,9 @@ import crypto21 from "crypto";
 import bcrypt2 from "bcryptjs";
 
 // server/app.ts
-import express from "express";
+import express2 from "express";
 import path5 from "path";
-import fs5 from "fs";
+import fs6 from "fs";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -8186,8 +8186,445 @@ function csrfProtection(req, res, next) {
   next();
 }
 
+// server/infrastructure/seo/seoMiddleware.ts
+import express from "express";
+import fs5 from "fs";
+
+// src/seo/seoConfig.ts
+var SITE_NAME = "Clean Architecture";
+var DEFAULT_OG_IMAGE_PATH = "/og-image.png";
+var SEO_ROUTES = [
+  {
+    path: "/",
+    canonicalPath: "/",
+    title: "Clean Architecture \u2014 Production Multi-Tenant SaaS Kit",
+    description: "Production-grade TypeScript Multi-Tenant SaaS foundation with Domain-Driven Design, automated tenancy & architecture tripwires, TOTP 2FA, Passkeys, Stripe billing, and SQLite-to-PostgreSQL parity.",
+    indexable: true,
+    changefreq: "weekly",
+    priority: "1.0",
+    prerender: {
+      badge: "Production B2B SaaS Foundation",
+      heading: "Clean Architecture Multi-Tenant SaaS Kit",
+      summary: "Ship real B2B SaaS products faster without architectural drift. Strict Domain-Driven Design boundaries, mechanical tenancy isolation tests, enterprise authentication, and $0 local development.",
+      highlights: [
+        "Strict DDD layers enforced by automated CI architecture and tenancy tripwires",
+        "Enterprise identity: short-lived JWT + rotating refresh tokens, TOTP 2FA, Passkeys, and OAuth",
+        "Multi-tenant workspaces, RBAC roles, API keys, webhooks, and Stripe seat/subscription billing",
+        "Offline local SQLite development with seamless production parity on PostgreSQL, Redis, and S3"
+      ],
+      links: [
+        { label: "Sign in to Demo Workspace", href: "/login" },
+        { label: "Create a Workspace Account", href: "/register" }
+      ]
+    }
+  },
+  {
+    path: "/login",
+    canonicalPath: "/login",
+    title: "Sign in \u2014 Clean Architecture",
+    description: "Sign in to your Clean Architecture SaaS workspace using email & password, FIDO2 Passkeys, OAuth, or try the instant 1-click Demo Admin account.",
+    indexable: true,
+    changefreq: "monthly",
+    priority: "0.8",
+    prerender: {
+      badge: "Enterprise Authentication",
+      heading: "Sign in to Clean Architecture",
+      summary: "Access your multi-tenant workspace with rotating session security, TOTP two-factor authentication, WebAuthn Passkeys, or explore the live demo workspace.",
+      highlights: [
+        "1-click Demo Admin access for instant live evaluation",
+        "Phishing-resistant WebAuthn / FIDO2 Passkey sign-in",
+        "Google & GitHub OAuth with CSRF state protection and MFA enforcement"
+      ],
+      links: [
+        { label: "Create an Account", href: "/register" },
+        { label: "Platform Overview", href: "/" }
+      ]
+    }
+  },
+  {
+    path: "/register",
+    canonicalPath: "/register",
+    title: "Create account \u2014 Clean Architecture",
+    description: "Create a new multi-tenant workspace on Clean Architecture and start building production B2B SaaS features on strict Domain-Driven Design boundaries.",
+    indexable: true,
+    changefreq: "monthly",
+    priority: "0.8",
+    prerender: {
+      badge: "Workspace Onboarding",
+      heading: "Create Your SaaS Workspace",
+      summary: "Provision an isolated organization workspace with role-based access control, audit logging, API keys, and built-in billing foundations.",
+      highlights: [
+        "Automatic organization & owner membership provisioning",
+        "Bcrypt password hashing and email verification workflow",
+        "Ready for team invitations, API keys, and Stripe plan upgrades"
+      ],
+      links: [
+        { label: "Already have an account? Sign in", href: "/login" },
+        { label: "Platform Overview", href: "/" }
+      ]
+    }
+  },
+  // Authenticated workspace & security-token routes: explicit noindex, nofollow
+  {
+    path: "/docs",
+    canonicalPath: "/docs",
+    title: "Documentation \u2014 Clean Architecture",
+    description: "Interactive architecture guide, C4 & request-lifecycle diagrams, security model, and vertical-slice SaaS playbook.",
+    indexable: false
+  },
+  {
+    path: "/pricing",
+    canonicalPath: "/pricing",
+    title: "Pricing \u2014 Clean Architecture",
+    description: "Workspace subscription tiers from Free to Pro and Enterprise.",
+    indexable: false
+  },
+  {
+    path: "/billing",
+    canonicalPath: "/billing",
+    title: "Billing \u2014 Clean Architecture",
+    description: "Manage workspace subscription plans, seats, and billing portal.",
+    indexable: false
+  },
+  {
+    path: "/profile",
+    canonicalPath: "/profile",
+    title: "Settings \u2014 Clean Architecture",
+    description: "Manage account profile, two-factor authentication, passkeys, and GDPR data controls.",
+    indexable: false
+  },
+  {
+    path: "/workspaces",
+    canonicalPath: "/workspaces",
+    title: "Workspaces \u2014 Clean Architecture",
+    description: "Switch organizations, manage team members, and send workspace invitations.",
+    indexable: false
+  },
+  {
+    path: "/api-keys",
+    canonicalPath: "/api-keys",
+    title: "API Keys \u2014 Clean Architecture",
+    description: "Create and revoke scoped programmatic API keys for your workspace.",
+    indexable: false
+  },
+  {
+    path: "/admin/audit-logs",
+    canonicalPath: "/admin/audit-logs",
+    title: "Audit Logs \u2014 Clean Architecture",
+    description: "Inspect immutable security and compliance audit events across your workspace.",
+    indexable: false
+  },
+  {
+    path: "/invite",
+    canonicalPath: "/invite",
+    title: "Accept invite \u2014 Clean Architecture",
+    description: "Accept your team invitation to join a Clean Architecture workspace.",
+    indexable: false
+  },
+  {
+    path: "/forgot-password",
+    canonicalPath: "/forgot-password",
+    title: "Forgot password \u2014 Clean Architecture",
+    description: "Request a secure password reset link for your Clean Architecture account.",
+    indexable: false
+  },
+  {
+    path: "/reset-password",
+    canonicalPath: "/reset-password",
+    title: "Reset password \u2014 Clean Architecture",
+    description: "Set a new password for your Clean Architecture account.",
+    indexable: false
+  },
+  {
+    path: "/password-reset",
+    canonicalPath: "/reset-password",
+    title: "Reset password \u2014 Clean Architecture",
+    description: "Set a new password for your Clean Architecture account.",
+    indexable: false
+  }
+];
+var ROUTE_BY_PATH = new Map(
+  SEO_ROUTES.map((route) => [route.path, route])
+);
+function normalizeBaseUrl(baseUrl) {
+  const trimmed = (baseUrl || "http://localhost:40001").trim();
+  return trimmed.endsWith("/") ? trimmed.slice(0, -1) : trimmed;
+}
+function normalizePathname(rawPath) {
+  const withoutQuery = (rawPath || "/").split("?")[0]?.split("#")[0] || "/";
+  const withLeading = withoutQuery.startsWith("/") ? withoutQuery : `/${withoutQuery}`;
+  if (withLeading.length > 1 && withLeading.endsWith("/")) {
+    return withLeading.slice(0, -1);
+  }
+  return withLeading;
+}
+function escapeHtml(value) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function resolveRouteSeo(rawPath, baseUrl) {
+  const cleanBase = normalizeBaseUrl(baseUrl);
+  const pathname = normalizePathname(rawPath);
+  const matched = ROUTE_BY_PATH.get(pathname);
+  const title = matched?.title ?? SITE_NAME;
+  const description = matched?.description ?? SEO_ROUTES[0].description;
+  const indexable = matched ? matched.indexable : false;
+  const robots = indexable ? "index, follow" : "noindex, nofollow";
+  const canonicalPath = matched?.canonicalPath ?? pathname;
+  const canonicalUrl = `${cleanBase}${canonicalPath === "/" ? "/" : canonicalPath}`;
+  const ogImageUrl = `${cleanBase}${DEFAULT_OG_IMAGE_PATH}`;
+  const structuredGraph = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${cleanBase}/#website`,
+        name: SITE_NAME,
+        url: `${cleanBase}/`,
+        description: SEO_ROUTES[0].description,
+        inLanguage: ["en", "fr", "ar"]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": `${cleanBase}/#software`,
+        name: "Clean Architecture Multi-Tenant SaaS Kit",
+        applicationCategory: "DeveloperApplication",
+        operatingSystem: "Web, Linux, macOS, Windows",
+        url: `${cleanBase}/`,
+        image: ogImageUrl,
+        description: SEO_ROUTES[0].description,
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "USD"
+        }
+      },
+      {
+        "@type": "WebPage",
+        "@id": `${canonicalUrl}#webpage`,
+        url: canonicalUrl,
+        name: title,
+        description,
+        isPartOf: { "@id": `${cleanBase}/#website` }
+      }
+    ]
+  };
+  const jsonLd = JSON.stringify(structuredGraph).replace(/</g, "\\u003c");
+  const prerenderHtml = matched?.prerender ? renderPrerenderSectionHtml(matched.prerender) : '<div class="min-h-screen bg-background flex items-center justify-center"><p class="text-foreground font-medium">Loading...</p></div>';
+  return {
+    pathname,
+    title,
+    description,
+    robots,
+    indexable,
+    canonicalUrl,
+    ogImageUrl,
+    jsonLd,
+    prerenderHtml
+  };
+}
+function renderPrerenderSectionHtml(section) {
+  const highlightsHtml = section.highlights.map((item) => `<li class="text-sm text-slate-600">${escapeHtml(item)}</li>`).join("");
+  const linksHtml = section.links.map(
+    (link) => `<a href="${escapeHtml(link.href)}" class="text-sm font-medium text-slate-900 underline underline-offset-4">${escapeHtml(link.label)}</a>`
+  ).join(" ");
+  return [
+    '<main class="min-h-screen bg-white text-slate-900 flex flex-col items-center justify-center px-6 py-16">',
+    '  <article class="max-w-2xl mx-auto text-center space-y-4">',
+    `    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">${escapeHtml(section.badge)}</p>`,
+    `    <h1 class="text-3xl font-bold tracking-tight text-slate-900">${escapeHtml(section.heading)}</h1>`,
+    `    <p class="text-base text-slate-600">${escapeHtml(section.summary)}</p>`,
+    `    <ul class="mt-6 space-y-2 text-left list-disc list-inside">${highlightsHtml}</ul>`,
+    `    <nav aria-label="Primary links" class="pt-4 flex flex-wrap items-center justify-center gap-6">${linksHtml}</nav>`,
+    "  </article>",
+    "</main>"
+  ].join("\n");
+}
+function injectSeoIntoHtml(templateHtml, rawPath, baseUrl) {
+  const seo = resolveRouteSeo(rawPath, baseUrl);
+  const safeTitle = escapeHtml(seo.title);
+  const safeDesc = escapeHtml(seo.description);
+  const safeCanonical = escapeHtml(seo.canonicalUrl);
+  const safeOgImage = escapeHtml(seo.ogImageUrl);
+  let html = templateHtml;
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`);
+  const replaceMetaByName = (name, content) => {
+    const pattern = new RegExp(`<meta\\s+name=["']${name}["'][^>]*>`, "i");
+    const tag = `<meta name="${name}" content="${content}" />`;
+    if (pattern.test(html)) {
+      html = html.replace(pattern, tag);
+    } else {
+      html = html.replace("</head>", `  ${tag}
+</head>`);
+    }
+  };
+  const replaceMetaByProperty = (property, content) => {
+    const pattern = new RegExp(`<meta\\s+property=["']${property}["'][^>]*>`, "i");
+    const tag = `<meta property="${property}" content="${content}" />`;
+    if (pattern.test(html)) {
+      html = html.replace(pattern, tag);
+    } else {
+      html = html.replace("</head>", `  ${tag}
+</head>`);
+    }
+  };
+  replaceMetaByName("description", safeDesc);
+  replaceMetaByName("robots", seo.robots);
+  replaceMetaByProperty("og:type", "website");
+  replaceMetaByProperty("og:site_name", escapeHtml(SITE_NAME));
+  replaceMetaByProperty("og:title", safeTitle);
+  replaceMetaByProperty("og:description", safeDesc);
+  replaceMetaByProperty("og:url", safeCanonical);
+  replaceMetaByProperty("og:image", safeOgImage);
+  replaceMetaByProperty("og:image:width", "1200");
+  replaceMetaByProperty("og:image:height", "630");
+  replaceMetaByProperty("og:image:alt", "Clean Architecture Multi-Tenant SaaS Kit");
+  replaceMetaByName("twitter:card", "summary_large_image");
+  replaceMetaByName("twitter:title", safeTitle);
+  replaceMetaByName("twitter:description", safeDesc);
+  replaceMetaByName("twitter:image", safeOgImage);
+  const canonicalPattern = /<link\s+rel=["']canonical["'][^>]*>/i;
+  const canonicalTag = `<link rel="canonical" href="${safeCanonical}" />`;
+  if (canonicalPattern.test(html)) {
+    html = html.replace(canonicalPattern, canonicalTag);
+  } else {
+    html = html.replace("</head>", `  ${canonicalTag}
+</head>`);
+  }
+  const jsonLdPattern = /<script\s+id=["']seo-jsonld["'][^>]*>[\s\S]*?<\/script>/i;
+  const jsonLdTag = `<script id="seo-jsonld" type="application/ld+json">${seo.jsonLd}</script>`;
+  if (jsonLdPattern.test(html)) {
+    html = html.replace(jsonLdPattern, jsonLdTag);
+  } else {
+    html = html.replace("</head>", `  ${jsonLdTag}
+</head>`);
+  }
+  html = html.replace(
+    /<div\s+id=["']root["']\s*>(?:<!--seo-prerender-start-->[\s\S]*?<!--seo-prerender-end-->)?\s*<\/div>/i,
+    `<div id="root"><!--seo-prerender-start-->${seo.prerenderHtml}<!--seo-prerender-end--></div>`
+  );
+  return html;
+}
+function buildRobotsTxt(baseUrl) {
+  const cleanBase = normalizeBaseUrl(baseUrl);
+  const disallowed = [
+    "/api/",
+    "/uploads/",
+    "/admin/",
+    "/billing",
+    "/pricing",
+    "/profile",
+    "/workspaces",
+    "/api-keys",
+    "/docs",
+    "/invite",
+    "/forgot-password",
+    "/reset-password",
+    "/password-reset"
+  ];
+  return [
+    "User-agent: *",
+    "Allow: /",
+    "Allow: /login",
+    "Allow: /register",
+    ...disallowed.map((p) => `Disallow: ${p}`),
+    "",
+    `Sitemap: ${cleanBase}/sitemap.xml`,
+    ""
+  ].join("\n");
+}
+function buildSitemapXml(baseUrl, extraEntries = []) {
+  const cleanBase = normalizeBaseUrl(baseUrl);
+  const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const staticEntries = SEO_ROUTES.filter((r) => r.indexable).map((r) => ({
+    loc: `${cleanBase}${r.canonicalPath === "/" ? "/" : r.canonicalPath}`,
+    lastmod: today,
+    changefreq: r.changefreq ?? "weekly",
+    priority: r.priority ?? "0.7"
+  }));
+  const allEntries = [...staticEntries, ...extraEntries];
+  const urlNodes = allEntries.map(
+    (entry) => [
+      "  <url>",
+      `    <loc>${escapeHtml(entry.loc)}</loc>`,
+      entry.lastmod ? `    <lastmod>${escapeHtml(entry.lastmod)}</lastmod>` : "",
+      entry.changefreq ? `    <changefreq>${escapeHtml(entry.changefreq)}</changefreq>` : "",
+      entry.priority ? `    <priority>${escapeHtml(entry.priority)}</priority>` : "",
+      "  </url>"
+    ].filter(Boolean).join("\n")
+  ).join("\n");
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    urlNodes,
+    "</urlset>",
+    ""
+  ].join("\n");
+}
+function buildLlmsTxt(baseUrl) {
+  const cleanBase = normalizeBaseUrl(baseUrl);
+  return [
+    "# Clean Architecture \u2014 Production Multi-Tenant SaaS Kit",
+    "",
+    "> Full-stack TypeScript Multi-Tenant SaaS boilerplate enforcing strict Domain-Driven Design (DDD), mechanical architecture & tenancy CI tripwires, enterprise authentication (JWT rotation, TOTP 2FA, WebAuthn Passkeys, OAuth), Stripe billing, Transactional Outbox, and $0 SQLite-to-PostgreSQL parity.",
+    "",
+    "## Canonical Entry Points",
+    `- [Platform Home](${cleanBase}/): Overview of the Clean Architecture SaaS starter.`,
+    `- [Live Demo Sign-In](${cleanBase}/login): Sign in or use 1-click Demo Admin access.`,
+    `- [Create Workspace](${cleanBase}/register): Provision a multi-tenant workspace.`,
+    `- [Sitemap](${cleanBase}/sitemap.xml): Machine-readable XML index of public pages.`,
+    "",
+    "## Architectural Highlights",
+    "- **Pure Domain Core (`server/domain/`)**: Zero framework, ORM, HTTP, or database driver imports, verified on every test run by `architecture-guard.test.ts`.",
+    "- **Mechanical Multi-Tenancy (`server/tenancy-guard.test.ts`)**: Introspects tenant-scoped SQL queries to prevent cross-organization data leaks (`org_id` isolation).",
+    "- **Enterprise Identity & Immediate Revocation**: Short-lived access tokens, rotating hashed refresh tokens with reuse chain revocation, live active-user/membership checks, TOTP 2FA, and Passkeys.",
+    "- **Durable Async Side Effects**: Transactional Outbox (`outbox_events`) + lease-based background `JobQueue` + SSRF-hardened webhook delivery.",
+    "- **Hybrid SEO & Prerendering**: Route-aware Open Graph, Twitter Cards, JSON-LD structured data, dynamic `sitemap.xml` / `robots.txt`, and pre-rendered semantic HTML.",
+    ""
+  ].join("\n");
+}
+
+// server/infrastructure/seo/seoMiddleware.ts
+init_config();
+var dynamicSitemapProvider = null;
+function createSeoDiscoveryRouter(baseUrl = APP_URL) {
+  const router10 = express.Router();
+  router10.get("/robots.txt", (_req, res) => {
+    res.status(200).type("text/plain; charset=utf-8").setHeader("Cache-Control", "public, max-age=3600").send(buildRobotsTxt(baseUrl));
+  });
+  router10.get("/sitemap.xml", async (_req, res, next) => {
+    try {
+      const extra = dynamicSitemapProvider ? await dynamicSitemapProvider() : [];
+      res.status(200).type("application/xml; charset=utf-8").setHeader("Cache-Control", "public, max-age=3600").send(buildSitemapXml(baseUrl, extra));
+    } catch (err) {
+      next(err);
+    }
+  });
+  router10.get("/llms.txt", (_req, res) => {
+    res.status(200).type("text/plain; charset=utf-8").setHeader("Cache-Control", "public, max-age=3600").send(buildLlmsTxt(baseUrl));
+  });
+  return router10;
+}
+function createSeoSpaFallbackHandler(indexHtmlPath, baseUrl = APP_URL) {
+  let cachedTemplate = null;
+  return (req, res, next) => {
+    try {
+      if (!cachedTemplate) {
+        cachedTemplate = fs5.readFileSync(indexHtmlPath, "utf8");
+      }
+      const seo = resolveRouteSeo(req.path, baseUrl);
+      if (!seo.indexable) {
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+      }
+      const html = injectSeoIntoHtml(cachedTemplate, req.path, baseUrl);
+      res.status(200).type("text/html; charset=utf-8").send(html);
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
 // server/app.ts
-var app = express();
+var app = express2();
 app.set("trust proxy", TRUST_PROXY === "0" ? 0 : 1);
 var redisStatus = REDIS_URL ? "enabled" : "none";
 logger.info(`[config] trust proxy=${TRUST_PROXY} redis=${redisStatus}`);
@@ -8218,10 +8655,14 @@ var apiLimiter = rateLimit4({
     prefix: "rl:api:"
   }) : void 0
 });
-app.use("/api/billing/webhook", express.raw({ type: "application/json" }), webhook);
-app.use("/api/v1/billing/webhook", express.raw({ type: "application/json" }), webhook);
+app.use("/api/billing/webhook", express2.raw({ type: "application/json" }), webhook);
+app.use("/api/v1/billing/webhook", express2.raw({ type: "application/json" }), webhook);
 app.use("/api", apiLimiter);
-app.use(express.json());
+app.use("/api", (_req, res, next) => {
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  next();
+});
+app.use(express2.json());
 app.use(cookieParser());
 app.use(csrfProtection);
 app.use(requestId);
@@ -8250,7 +8691,7 @@ if (!IS_PROD) {
   app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
   app.use("/api/v1/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 }
-var v1Router = express.Router();
+var v1Router = express2.Router();
 v1Router.use(idempotency);
 v1Router.use("/auth", router2);
 v1Router.use("/users", router);
@@ -8328,8 +8769,8 @@ app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not Found", message: "API endpoint not found" });
 });
 var uploadsDir = path5.resolve(DATA_DIR || path5.resolve(process.cwd(), "data"), "uploads");
-if (!fs5.existsSync(uploadsDir)) {
-  fs5.mkdirSync(uploadsDir, { recursive: true });
+if (!fs6.existsSync(uploadsDir)) {
+  fs6.mkdirSync(uploadsDir, { recursive: true });
 }
 app.use(
   "/uploads",
@@ -8346,10 +8787,10 @@ app.use(
     res.setHeader("Content-Disposition", "attachment");
     next();
   },
-  express.static(uploadsDir, { dotfiles: "deny" })
+  express2.static(uploadsDir, { dotfiles: "deny" })
 );
 var publicDiagramsDir = path5.resolve(process.cwd(), "public", "diagrams");
-if (fs5.existsSync(publicDiagramsDir)) {
+if (fs6.existsSync(publicDiagramsDir)) {
   app.use(
     "/diagrams",
     (_req, res, next) => {
@@ -8361,23 +8802,23 @@ if (fs5.existsSync(publicDiagramsDir)) {
       }
       next();
     },
-    express.static(publicDiagramsDir)
+    express2.static(publicDiagramsDir)
   );
 }
 var publicFontsDir = path5.resolve(process.cwd(), "public", "fonts");
-if (fs5.existsSync(publicFontsDir)) {
-  app.use("/fonts", express.static(publicFontsDir, { maxAge: "30d" }));
+if (fs6.existsSync(publicFontsDir)) {
+  app.use("/fonts", express2.static(publicFontsDir, { maxAge: "30d" }));
 }
 app.get(["/documentation", "/documentation/*"], (_req, res) => {
   res.redirect(302, "/docs");
 });
+app.use(createSeoDiscoveryRouter());
 if (IS_PROD && !IS_VERCEL) {
   const distDir = path5.resolve(process.cwd(), "dist");
-  if (fs5.existsSync(distDir)) {
-    app.use(express.static(distDir));
-    app.get(/^(?!\/api\/).*/, (_req, res) => {
-      res.sendFile(path5.join(distDir, "index.html"));
-    });
+  const indexHtmlPath = path5.join(distDir, "index.html");
+  if (fs6.existsSync(distDir) && fs6.existsSync(indexHtmlPath)) {
+    app.use(express2.static(distDir, { index: false }));
+    app.get(/^(?!\/api\/).*/, createSeoSpaFallbackHandler(indexHtmlPath));
   }
 }
 app.use(errorHandler);
@@ -8386,7 +8827,7 @@ app.use(errorHandler);
 init_config();
 
 // server/infrastructure/db/migrate.ts
-import fs6 from "fs";
+import fs7 from "fs";
 import path6 from "path";
 import crypto19 from "crypto";
 import { fileURLToPath } from "url";
@@ -8405,11 +8846,11 @@ function migrate(target = db) {
   const applied = new Set(
     target.prepare("SELECT version FROM schema_migrations").all().map((r) => r.version)
   );
-  const files = fs6.readdirSync(MIGRATIONS_DIR2).filter((f) => f.endsWith(".sql")).sort();
+  const files = fs7.readdirSync(MIGRATIONS_DIR2).filter((f) => f.endsWith(".sql")).sort();
   for (const file of files) {
     const version = path6.basename(file, ".sql");
     if (applied.has(version)) continue;
-    const sql = fs6.readFileSync(path6.join(MIGRATIONS_DIR2, file), "utf-8");
+    const sql = fs7.readFileSync(path6.join(MIGRATIONS_DIR2, file), "utf-8");
     const txn = target.transaction(() => {
       target.exec(sql);
       target.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(version, now6());
@@ -8457,9 +8898,9 @@ function importLegacyUsers(target) {
   const count = target.prepare("SELECT COUNT(*) AS n FROM users").get().n;
   if (count > 0) return;
   const legacyPath = path6.join(process.cwd(), "data", "users.json");
-  if (!fs6.existsSync(legacyPath)) return;
+  if (!fs7.existsSync(legacyPath)) return;
   try {
-    const raw = JSON.parse(fs6.readFileSync(legacyPath, "utf-8"));
+    const raw = JSON.parse(fs7.readFileSync(legacyPath, "utf-8"));
     if (!Array.isArray(raw) || raw.length === 0) return;
     const orgId = ensureDefaultOrg(target);
     const insert = target.prepare(
@@ -8486,7 +8927,7 @@ function importLegacyUsers(target) {
       }
     });
     txn();
-    fs6.renameSync(legacyPath, legacyPath + ".migrated");
+    fs7.renameSync(legacyPath, legacyPath + ".migrated");
     console.log(`[migrate] imported ${raw.length} legacy user(s) into org "default"`);
   } catch (err) {
     console.error("[migrate] legacy import skipped:", err.message);
@@ -8496,7 +8937,7 @@ function importLegacyUsers(target) {
 // server/infrastructure/db/migratePg.ts
 init_pg();
 init_config();
-import fs7 from "fs";
+import fs8 from "fs";
 import path7 from "path";
 import crypto20 from "crypto";
 import { fileURLToPath as fileURLToPath2 } from "url";
@@ -8539,11 +8980,11 @@ async function migratePg(poolInstance) {
       "SELECT version FROM schema_migrations"
     );
     const applied = new Set(appliedRes.rows.map((r) => r.version));
-    const files = fs7.readdirSync(MIGRATIONS_DIR3).filter((f) => f.endsWith(".sql")).sort();
+    const files = fs8.readdirSync(MIGRATIONS_DIR3).filter((f) => f.endsWith(".sql")).sort();
     for (const file of files) {
       const version = path7.basename(file, ".sql");
       if (applied.has(version)) continue;
-      const rawSql = fs7.readFileSync(path7.join(MIGRATIONS_DIR3, file), "utf-8");
+      const rawSql = fs8.readFileSync(path7.join(MIGRATIONS_DIR3, file), "utf-8");
       const sql = normalizeSqlForPostgres(rawSql);
       await client2.query("BEGIN");
       try {

@@ -1,9 +1,30 @@
 {
+  "trailingSlash": false,
   "functions": {
     "api/index.js": {
       "includeFiles": "server/infrastructure/db/migrations/**"
     }
   },
+  "headers": [
+    {
+      "source": "/(api|admin|billing|pricing|profile|workspaces|api-keys|docs|invite|forgot-password|reset-password|password-reset)(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(robots\\.txt|sitemap\\.xml|llms\\.txt)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    }
+  ],
   "redirects": [
     {
       "source": "/documentation",
@@ -22,7 +43,7 @@
       "destination": "/api"
     },
     {
-      "source": "/((?!api/|assets/|diagrams/|fonts/|logo\\.png|favicon\\.).*)",
+      "source": "/((?!api/|assets/|diagrams/|fonts/|logo\\.png|og-image\\.png|favicon\\.|site\\.webmanifest|robots\\.txt|sitemap\\.xml|llms\\.txt).*)",
       "destination": "/index.html"
     }
   ]

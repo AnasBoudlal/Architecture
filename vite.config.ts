@@ -1,11 +1,25 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { defineConfig, Plugin } from 'vite';
+import { injectSeoIntoHtml } from './src/seo/seoConfig';
+
+function devSeoHtmlPlugin(): Plugin {
+  return {
+    name: 'clean-architecture-seo-html',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html, ctx) {
+        const baseUrl = process.env.APP_URL || 'http://localhost:40001';
+        return injectSeoIntoHtml(html, ctx.originalUrl || '/', baseUrl);
+      },
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [devSeoHtmlPlugin(), react(), tailwindcss()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),

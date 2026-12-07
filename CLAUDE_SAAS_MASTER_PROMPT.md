@@ -78,6 +78,7 @@ Classify every subsystem as **`Required (v1)`**, **`Deferred (Trigger: ...)`**, 
 | Transactional Email & Outbox | ... | `Required` for auth/receipts; local capture in `$0` stage |
 | Background Queue & Workers | ... | `Required` only when slow, scheduled, or retryable work exists |
 | AI Gateway & Atomic Quotas | ... | `Required` only for LLM or paid/metered external APIs |
+| Public SEO, Open Graph & Prerendering | ... | `Required` for public landing/marketing/directory pages (`seoConfig.ts` + `prerender-seo.ts`); `noindex` on workspace/token routes |
 | Localization / RTL (`AR`/`FR`/`EN`) | ... | `Required` or `Deferred` per user audience |
 
 > **STRICT SCOPING LAW:** Anything marked **`Deferred`** or **`N/A`** must **NOT** be built in Gate 2 and its irrelevant tripwire tests must **NOT** be forced in Gate 3. An MVP is small in scope — never deliberately unsafe on the parts it *does* ship.
@@ -136,6 +137,7 @@ Apply the universal laws to **every** build, and apply the conditional laws when
 - **If Private Uploads = `Required`:** Enforce byte caps, allowlisted MIME + content inspection, server-controlled keys, `nosniff`, `Content-Disposition: attachment`, and authenticated ownership/tenant verification before issuing downloads or short-lived signed URLs.
 - **If Email / Async Jobs / Outbound Webhooks = `Required`:** Write a Transactional Outbox / durable job row in the same DB transaction; workers claim jobs atomically with bounded retries, jittered backoff, dead-letter state, and SSRF protection (blocking private/loopback/metadata IPs, DNS rebinding, and redirects).
 - **If Payments = `Required`:** Use hosted checkout; never activate plans from browser redirect URLs. Verify webhook signatures over raw request bytes, enforce atomic `UNIQUE(event_id)` deduplication, and reconcile out-of-order/cancellation/past-due events against provider state.
+- **If Public SEO & Social Sharing = `Required`:** Register public routes as `indexable: true` in `src/seo/seoConfig.ts` (with unique `<title>`, description, canonical URL stripped of query tokens, Open Graph `1200x630` card, JSON-LD, and crawlable semantic `#root` prerender HTML), emit static prerendered HTML + `sitemap.xml` / `robots.txt` / `llms.txt` on `npm run build`, and enforce `noindex, nofollow` + `X-Robots-Tag` on all authenticated workspace and token URLs.
 - **If AI / Metered External APIs = `Required`:**
   - Track **both `used` and `reserved`** in integer billing units (tokens or micro-dollars) so completed usage never frees capacity back up, while slight actual-usage variance never rolls back reconciliation:
     ```sql
