@@ -222,7 +222,7 @@ Includes a built-in container `HEALTHCHECK` probing `GET /api/v1/health/live` (p
 | **[Interactive `/docs`](https://architecture-topaz-gamma.vercel.app/docs)** | Unified 13-section bilingual (`FR` / `AR` RTL) reference with 6 interactive Archify 3.3 diagrams |
 | **[`ARCHITECTURE.md`](./ARCHITECTURE.md)** | Deep-dive layer blueprint, request lifecycle, and microservice extraction guide |
 | **[`AUDIT.md`](./AUDIT.md)** | Security & architectural audit remediation ledger (`C1–C6`, `H1–H8`, `M1–M6`) |
-| **[`CLAUDE_SAAS_MASTER_PROMPT.md`](./CLAUDE_SAAS_MASTER_PROMPT.md)** | General 4-gate Principal SaaS Architect Master Prompt (v2.0) for Claude Code |
+| **[`CLAUDE_SAAS_MASTER_PROMPT.md`](./CLAUDE_SAAS_MASTER_PROMPT.md)** | 4-Gate Master Prompt (v4.0 — Clean Architecture + Liquid Glass + Six-Nines + OWASP ASVS v5.0) for Claude Code |
 | **[`SAAS_KICKOFF.md`](./SAAS_KICKOFF.md)** & **[`SAAS_SCENARIO.md`](./SAAS_SCENARIO.md)** | End-to-end walkthrough of building a vertical SaaS product on this starter |
 | **[`BILLING.md`](./BILLING.md)** & **[`JOBS_MESSAGING.md`](./JOBS_MESSAGING.md)** | Stripe webhook state machine, dunning lifecycle, and Outbox/Queue patterns |
 
