@@ -1,10 +1,10 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
-import { app } from '../server/app';
-import { DATABASE_URL, BCRYPT_ROUNDS } from '../server/config/index';
-import { migrate } from '../server/infrastructure/db/migrate';
-import { migratePg } from '../server/infrastructure/db/migratePg';
-import { db } from '../server/infrastructure/database';
+import { app } from './app';
+import { DATABASE_URL, BCRYPT_ROUNDS } from './config/index';
+import { migrate } from './infrastructure/db/migrate';
+import { migratePg } from './infrastructure/db/migratePg';
+import { db } from './infrastructure/database';
 
 let bootPromise: Promise<void> | null = null;
 
@@ -59,7 +59,15 @@ async function ensureBooted(): Promise<void> {
   await bootPromise;
 }
 
-export default async function handler(req: Parameters<typeof app>[0], res: Parameters<typeof app>[1]) {
+export default async function handler(
+  req: Parameters<typeof app>[0] & { body?: unknown; _body?: boolean },
+  res: Parameters<typeof app>[1]
+) {
   await ensureBooted();
+  // @vercel/node pre-parses JSON bodies onto req.body and consumes the stream;
+  // marking _body = true prevents Express body-parser from waiting on a drained stream.
+  if (req.body !== undefined && !Buffer.isBuffer(req.body) && !req._body) {
+    req._body = true;
+  }
   return app(req, res);
 }
