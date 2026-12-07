@@ -1,141 +1,236 @@
-# Clean Architecture
+<div align="center">
+  <img src="./public/favicon.png" alt="Clean Architecture Logo" width="96" height="96" />
 
-Clean Architecture is a production-hardened, full-stack multi-tenant SaaS boilerplate built with React 19, TypeScript, Express, Vaso Liquid Glass UI, and strict Clean Architecture / DDD boundaries.
+  # Clean Architecture
 
-## What's inside
+  **Production-hardened, multi-tenant TypeScript SaaS Modular Monolith**  
+  Strict DDD boundaries · Dual SQLite/PostgreSQL parity · Vaso Liquid Glass UI · Mechanical CI tripwires
 
-- **Strict Layers**: Domain, Infra, and API are completely isolated.
-- **DDD**: Business rules live inside domain entities.
-- **DI**: Dependency injection used throughout the backend.
-- **Multi-tenant SaaS core**: Organizations, org-scoped data, invite flows.
-- **Sessions done right**: short-lived access JWT + rotating hashed refresh tokens with theft detection.
-- **Durable background jobs**: SQLite queue with retries for emails (verify/reset/invite).
-- **Billing seam**: subscription-per-org + plan-gate middleware, Stripe-ready.
-- **User CRUD**: A working demo from React to the DB.
-- **Role-Based Access Control**: First user is admin, subsequent users are regular users. Admin-only endpoints protected.
-- **Enhanced Security**: Helmet (CSP), CORS with allowlist, rate limiting, account lockout, JWT required at startup in prod.
-- **Type-safe**: Zod for validation on both ends, strict TypeScript mode.
-- **Modern UI & Bilingual Docs**: React 19, Tailwind 4, Vaso Liquid Glass UI, TanStack Query, and unified bilingual (`FR` + Arabic `RTL`) documentation at `/docs` with 6 interactive Archify 3.3 diagrams.
-- **Boilerplate CLI Tools**: `npm run doctor`, `npm run seed`, `npm run db:reset`, `npm run gen:feature`, and `npm run tunnel`.
-- **Tested**: 289 tests across 48 test suites (domain services, middleware, architecture & tenancy tripwires, dual SQLite/Postgres adapters, billing, router, security regression, passkeys, webhooks). Full map in [ARCHITECTURE.md](./ARCHITECTURE.md).
+  <p>
+    <a href="https://architecture-topaz-gamma.vercel.app"><img src="https://img.shields.io/badge/Live_Demo-Vercel-000000?style=flat-square&logo=vercel&logoColor=white" alt="Live Demo" /></a>
+    <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.8" /></a>
+    <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white" alt="React 19" /></a>
+    <a href="https://expressjs.com/"><img src="https://img.shields.io/badge/Node_%26_Express-ESM-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node & Express" /></a>
+    <a href="./server/architecture-guard.test.ts"><img src="https://img.shields.io/badge/Tests-289_Passing_(48_Suites)-10B981?style=flat-square&logo=vitest&logoColor=white" alt="289 Passing Tests" /></a>
+    <a href="https://github.com/huozhi/vaso"><img src="https://img.shields.io/badge/UI-Vaso_Liquid_Glass-0EA5E9?style=flat-square" alt="Vaso Liquid Glass UI" /></a>
+  </p>
 
-## Enterprise Architecture Blueprint
-
-This template was built specifically to answer the need for a strict, production-ready enterprise architecture. 
-
-**👉 Please read [ARCHITECTURE.md](./ARCHITECTURE.md) for the complete architectural blueprint, including:**
-*   Complete folder tree for backend and frontend.
-*   Sample code snippets per layer.
-*   Clear explanation of responsibility of each folder.
-*   Communication flow diagram.
-*   Best practices, scalability, and microservices evolution.
-
-## Key Patterns
-
-*   **Dependency Injection**: Services receive repositories via constructor injection.
-*   **Repository Pattern**: Decouples domain logic from data access.
-*   **DTOs (Data Transfer Objects)**: Zod is used to validate incoming requests and define response shapes, preventing over-posting.
-*   **Feature-Based Frontend**: React components, hooks, and API calls are grouped by feature (e.g., `src/features/users`).
-*   **Shared Repository**: Single source of truth for data access (prevents data isolation bugs).
-*   **Role-Based Access Control**: Hierarchical access control with admin/user roles.
-
-## Security Features
-
-- **JWT**: Secret is required in production (fail-closed at boot)
-- **Sessions**: 15-min access token + rotating refresh tokens; reuse triggers chain revocation
-- **Verify/Reset/Invite**: Single-use hashed email tokens; enumeration-safe responses
-- **Password Hashing**: `BCRYPT_ROUNDS` configurable (default: 12, validated range 10–14)
-- **Rate Limiting**: 100 req/15m per IP + account login throttle (10 req/15m per normalized email) via Redis (`rl:login:`) with in-memory Map fallback
-- **Proxy Hardening**: Express `trust proxy` diagnostic at boot warning if unconfigured in production (`[config] trust proxy=X redis=Y`)
-- **API Versioning & Sunset**: Default `/api/v1`, legacy `/api` shim sunset headers (`Sunset`, `Deprecation`, `Warning`) governed by `LEGACY_API_SUNSET`
-- **CORS**: Configurable allowlist via `CORS_ORIGIN` environment variable
-- **CSP**: Content Security Policy enabled in production
-- **Helmet**: Security headers middleware
-- **Role Protection**: Admin-only middleware protects sensitive endpoints
-
-## API Documentation
-
-Swagger UI is available at `/api/docs` (dev-only; disabled in production via `!IS_PROD` in `server/app.ts`).
-
-## Database
-
-SQLite via `better-sqlite3` (`data/app.db`), with idempotent SQL migrations in `server/infrastructure/db/migrations/` that run at boot. Swap in Postgres by implementing the domain ports (see `PgUserRepository` and `PgBillingRepository`) — no service changes needed.
-
-## Running Locally
-
-To run this project on your local machine:
-
-### Prerequisites
-*   Node.js (v18 or higher)
-*   npm (v9 or higher)
-
-### Installation
-
-1.  **Clone the repository**:
-    ```bash
-    git clone <repository-url>
-    cd <project-directory>
-    ```
-
-2.  **Install dependencies**:
-    ```bash
-    npm install
-    ```
-
-3.  **Environment Setup**:
-    ```bash
-    cp .env.example .env
-    ```
-    A default `.env` file is included with development settings. For production, ensure `JWT_SECRET` is set to a strong random value.
-
-4.  **Ensure port 40001 is available** (default; override with `PORT`).
-
-### Running the Application
-
-1.  **Start the Development Server**:
-    This runs both the Backend (Express) and Frontend (Vite) concurrently.
-    ```bash
-    npm run dev
-    ```
-
-2.  **Access the App**:
-    *   Frontend: `http://localhost:40001`
-    *   API Docs: `http://localhost:40001/api/docs` (development only)
-
-### Building for Production
-
-1.  **Build the project**:
-    ```bash
-    npm run build
-    ```
-
-2.  **Start the production server**:
-    ```bash
-    npm start
-    ```
-
-### Testing
-
-```bash
-# Run all tests
-npm test
-
-# Run tests with coverage
-npm run test:coverage
-```
-
-## Project Stats
-
-- **289 tests passing across 48 test suites** (architecture guard, tenancy guard, security audit regression, services, middleware, adapters, billing, router, passkeys, webhooks)
-- **Strict TypeScript** with full type safety
-- **Lint passing** with no errors
-- **New here?** AI agents: read [SAAS_KICKOFF.md](./SAAS_KICKOFF.md) first. Humans: [SAAS_SCENARIO.md](./SAAS_SCENARIO.md) walks a full SaaS build on this base.
+  <p>
+    <a href="https://architecture-topaz-gamma.vercel.app"><strong>Live Demo</strong></a> ·
+    <a href="https://architecture-topaz-gamma.vercel.app/docs"><strong>Interactive Docs (FR / AR)</strong></a> ·
+    <a href="#quickstart"><strong>Quickstart</strong></a> ·
+    <a href="#architecture"><strong>Architecture</strong></a> ·
+    <a href="#cli--developer-tooling"><strong>CLI &amp; Codegen</strong></a> ·
+    <a href="#ai-agent-workflow-claude-code"><strong>Claude Code Workflow</strong></a>
+  </p>
+</div>
 
 ---
 
-Architected by **Yahia Naim**.
+## Why Clean Architecture?
 
-- [Dev.to](https://dev.to/yahyanaim)
-- [X (Twitter)](https://x.com/yahya_naim)
-- [Instagram](https://www.instagram.com/yahia_naiiiim/)
-- [Facebook](https://www.facebook.com/yaaahya.naim/)
+Most SaaS starters force an unpleasant trade-off: either ship a tightly coupled prototype where database queries, Stripe SDKs, and `process.env` reads leak into UI routes, or drown in premature microservices before landing your first customer.
+
+**Clean Architecture** gives solo founders, teams, and AI coding agents a **single deployable Modular Monolith** with strict inward dependency rules:
+
+- **$0 Offline Local Dev, Cloud-Scale Production:** Boot instantly on local `SQLite (WAL)`, `LocalStorage`, and `LogMailer` with zero external API keys — then switch to `PostgreSQL`, `Redis`, `S3 / Cloudflare R2`, `Resend`, and `Stripe` via environment variables alone.
+- **Pure Domain Core:** `server/domain/` has **zero** imports from Express, SQLite, `pg`, Redis, or `server/config/` — verified automatically on every test run by [`architecture-guard.test.ts`](./server/architecture-guard.test.ts).
+- **Mechanical Tenant Isolation:** [`tenancy-guard.test.ts`](./server/tenancy-guard.test.ts) introspects every live table with an `org_id` column and fails CI if any repository query or route omits tenant scoping.
+- **Optical Liquid Glass UI + Bilingual RTL Docs:** Built on React 19, Tailwind CSS v4, and [`vaso`](https://github.com/huozhi/vaso) optical refraction surfaces, paired with unified French & Arabic (`RTL`) documentation and **6 interactive Archify 3.3 architecture diagrams** at `/docs`.
+
+---
+
+## Architecture
+
+Every dependency points **inward** toward the Domain Core. External frameworks, databases, queues, and third-party APIs implement Domain Ports and are wired in a single composition root (`server/infrastructure/modules/`).
+
+```mermaid
+flowchart LR
+  UI["React 19 SPA<br/>Vaso Liquid Glass · TanStack Query"] -->|"HTTPS + HttpOnly Cookies + CSRF"| API["Express API (/api/v1)<br/>Zod DTOs · Rate Limit · Idempotency"]
+  API -->|"Calls use cases"| DOM["Domain Core<br/>Entities · Services · Exceptions"]
+  DOM -->|"Depends only on"| PORTS["Domain Ports<br/>15+ Pure Interfaces"]
+  INF["Infrastructure Adapters<br/>SQLite ⇄ PostgreSQL · Redis · Outbox<br/>Job Queue · Stripe · S3 · Passkeys"] -.->|"Implements"| PORTS
+  ROOT["Composition Root<br/>server/config + modules"] -.->|"Wires at boot"| INF
+```
+
+| Layer | Path | Responsibility | Forbidden Dependencies |
+| :--- | :--- | :--- | :--- |
+| **Domain Core** | [`server/domain/`](./server/domain) | Entities, business invariants, domain services, port interfaces | Express, SQLite/`pg`, Redis, SDKs, `process.env` |
+| **API / Transport** | [`server/api/`](./server/api) | Versioned routes (`/api/v1`), controllers, Zod validation, auth/CSRF/RBAC middleware | Raw SQLite `db` or `pgExecutor` queries |
+| **Infrastructure** | [`server/infrastructure/`](./server/infrastructure) | Dual `Sqlite*` & `Pg*` repositories, Outbox relay, job worker, storage, mailer, DI wiring | UI / client code |
+| **Configuration** | [`server/config/`](./server/config) | **Only** module permitted to read `process.env`; fail-closed secret validation in production | Business logic |
+| **Feature SPA** | [`src/features/`](./src/features) | Feature-sliced React 19 views (`auth`, `workspaces`, `billing`, `api-keys`, `profile`, `docs`) | Cross-feature internal imports (use `index.ts` barrels) |
+
+---
+
+## Capabilities Matrix
+
+| Domain | Included Out of the Box |
+| :--- | :--- |
+| **Identity & Auth** | `bcrypt` (configurable rounds), 15m access JWT + rotating hashed refresh tokens (reuse revokes chain), **TOTP 2FA + 80-bit recovery codes**, **WebAuthn Passkeys**, **Google & GitHub OAuth 2.0** with CSRF state & MFA gating |
+| **Multi-Tenancy & RBAC** | Multi-workspace organizations, live membership verification (`resolveTenant`), instant revocation (`requireActiveUser`), `Admin` / `User` role guards, workspace invites |
+| **Billing & Entitlements** | Stripe Hosted Checkout & Customer Portal, raw-body HMAC webhook verification before rate limiters, unique `event_id` deduplication, seat caps, metered usage & dunning states |
+| **Async & Integrations** | **Transactional Outbox** (`outbox_events`) + lease-based **Job Queue** (`jobs`) with retries/dead-lettering, tenant-scoped **API Keys** (`sk_live_...`), signed **Outbound Webhooks** with SSRF protection (`ssrfGuard.ts`) |
+| **Security & Privacy** | Double-submit CSRF (`csrf_token` / `X-CSRF-Token`), per-caller scoped `Idempotency-Key`, Redis/in-memory IP + per-account rate limiters, production Helmet CSP, **GDPR Art. 20 JSON Export & Art. 17 30-day Purge**, PII-redacted logs & immutable Audit Log viewer |
+| **UI, Docs & i18n** | Hybrid **Vaso Liquid Glass** design system (light/dark), code-split bundles (`< 400 kB`), bilingual **French & Arabic RTL** (`29LT Azahar Display`) documentation with **6 interactive Archify 3.3 diagrams** |
+
+---
+
+## Quickstart
+
+### Prerequisites
+- **Node.js** `>= 18` (`v22` / `v24` recommended)
+- **npm** `>= 9`
+
+### Run Locally in 4 Commands ($0 Setup)
+
+```bash
+git clone https://github.com/yahyanaim/Architecture.git
+cd Architecture
+npm ci
+cp .env.example .env
+npm run seed && npm run dev
+```
+
+Open **`http://localhost:40001`** in your browser:
+
+| Surface | URL / Credentials |
+| :--- | :--- |
+| **Web Application** | `http://localhost:40001` |
+| **Interactive Docs (`FR` / `AR`)** | `http://localhost:40001/docs` |
+| **OpenAPI / Swagger UI (dev)** | `http://localhost:40001/api/v1/docs` |
+| **Seeded Demo Admin** | `admin@demo.local` / `Admin1234!` *(Acme Demo Workspace · Pro Plan · 10 seats)* |
+| **Seeded Demo Member** | `member@demo.local` / `Member1234!` |
+
+> **Live Cloud Demo:** Try it instantly at **[architecture-topaz-gamma.vercel.app](https://architecture-topaz-gamma.vercel.app)** using the **1-click Demo Admin** button on the sign-in screen.
+
+---
+
+## CLI & Developer Tooling
+
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Starts Express API + Vite HMR SPA on `http://localhost:40001` with automatic SQLite migrations |
+| `npm run doctor` | Audits runtime, `.env`, `JWT_SECRET` strength, 14 SQL migrations, Redis/Stripe/OAuth adapters, and Archify diagrams |
+| `npm run seed` | Idempotently seeds `Acme Demo Workspace` (`pro` plan) plus verified `Admin` & `Member` demo accounts |
+| `npm run db:reset` | Drops local SQLite dev database, re-applies all migrations, and re-seeds *(hard-blocked in `NODE_ENV=production`)* |
+| `npm run gen:feature <Name>` | Scaffolds a complete tenant-isolated vertical slice (Entity, Port, SQLite + PG Repositories, Service, Controller, Routes, Migration, Tests) |
+| `npm run tunnel` | Shares your local `40001` server over HTTPS via `cloudflared tunnel` |
+| `npm run lint` | Runs strict full-project TypeScript verification (`tsc --noEmit`) |
+| `npm test` | Executes all **48 Vitest suites (289 tests)** in isolated in-memory databases |
+| `npm run build` | Builds optimized code-split Vite SPA (`dist/`) + esbuild server bundles (`dist-server/` & `api/`) |
+| `npm start` | Runs the compiled production server (`NODE_ENV=production`) |
+
+### Scaffolding a New Vertical Slice
+
+```bash
+npm run gen:feature Project
+```
+Generates a tenant-safe (`org_id`-enforced) vertical slice across `domain/`, `infrastructure/` (both SQLite and PostgreSQL adapters), `api/`, and migration files — immediately verified by `tenancy-guard.test.ts` and `architecture-guard.test.ts`.
+
+---
+
+## Project Structure
+
+```text
+Architecture/
+├── server/
+│   ├── config/                 # Centralized env parsing & startup validation (zero process.env elsewhere)
+│   ├── domain/                 # Pure business core (zero framework/DB imports)
+│   │   ├── entities/           # User, Organization, Membership, Subscription, ApiKey, Webhook, Passkey...
+│   │   ├── interfaces/         # Repository & infrastructure port contracts (IUserRepository, IJobQueue...)
+│   │   ├── services/           # AuthService, OAuthService, PasskeyService, ProfileService, BillingService...
+│   │   └── exceptions/         # Typed domain exceptions mapped cleanly by errorHandler
+│   ├── infrastructure/         # Concrete port implementations & composition root
+│   │   ├── db/                 # 14 portable SQL migrations + SQLite & pg_advisory_lock runners
+│   │   ├── repositories/       # 13 paired Sqlite* and Pg* adapters + SharedUserRepository facade
+│   │   ├── modules/            # Modular DI wiring (authModule, billingModule, workspaceModule, systemModule)
+│   │   ├── security/           # BcryptPasswordHasher, JwtTokenService, TotpService, ssrfGuard
+│   │   └── webhooks/           # HMAC-signed outbound webhook dispatcher via Transactional Outbox
+│   ├── api/                    # Express transport layer (/api/v1)
+│   │   ├── middleware/         # authenticate, requireActiveUser, resolveTenant, authorize, csrf, idempotency
+│   │   ├── controllers/        # HTTP <-> Domain DTO translation
+│   │   └── routes/             # Versioned route definitions & OpenAPI annotations
+│   └── app.ts                  # Express middleware lifecycle & security headers
+├── src/
+│   ├── components/             # App shell, Header, Footer & Vaso Liquid Glass primitives
+│   ├── context/                # Bilingual FR / Arabic RTL LanguageContext
+│   ├── features/               # Feature-sliced React modules (auth, workspaces, billing, api-keys, docs...)
+│   └── router.tsx              # Code-split routes & structural auth/admin guards
+├── public/
+│   ├── diagrams/               # 6 standalone interactive Archify 3.3 architecture diagrams
+│   └── fonts/                  # Self-hosted 29LT Azahar Display Arabic typography
+├── scripts/                    # doctor.ts, seed.ts, reset-db.ts, gen-feature.ts
+├── CLAUDE_SAAS_MASTER_PROMPT.md# 4-Gate Principal Architect prompt for Claude Code / AI agents
+├── Dockerfile                  # Multi-stage non-root production image with HEALTHCHECK
+└── vercel.json                 # Full-stack Vercel SPA + Serverless API routing
+```
+
+---
+
+## Automated Architectural Tripwires
+
+Human code review eventually misses a dropped `org_id` filter or an accidental infrastructure import. This repository enforces its architecture mechanically in CI:
+
+- **[`server/architecture-guard.test.ts`](./server/architecture-guard.test.ts)** — Fails if `server/domain/` imports `infrastructure`, `api`, `config`, or DB/HTTP packages, if `server/api/` executes raw DB queries, or if `process.env` appears outside `server/config/`.
+- **[`server/tenancy-guard.test.ts`](./server/tenancy-guard.test.ts)** — Discovers every table with an `org_id` column from the live schema and fails if any SQL query omits `org_id` (without a reviewed allowlist justification) or if any tenant route omits `authenticate -> requireActiveUser -> resolveTenant`.
+- **[`server/security-audit-regression.test.ts`](./server/security-audit-regression.test.ts)** — Locks down cross-tenant deactivation, scoped idempotency keys, SSRF webhook blocking, OAuth CSRF state, RBAC seat upgrades, and single-use Passkey challenges.
+- **[`server/openapi-drift.test.ts`](./server/openapi-drift.test.ts)** — Ensures live Express routes stay synchronized with the OpenAPI specification.
+
+---
+
+## AI Agent Workflow (Claude Code)
+
+This repository includes a dedicated specification-driven prompt system so AI coding agents build **on top of** the Clean Architecture foundation instead of generating messy code:
+
+1. Copy [`CLAUDE_SAAS_MASTER_PROMPT.md`](./CLAUDE_SAAS_MASTER_PROMPT.md) to `CLAUDE.md` (or read [`SAAS_KICKOFF.md`](./SAAS_KICKOFF.md) & [`SAAS_SCENARIO.md`](./SAAS_SCENARIO.md)).
+2. Start **Claude Code** — the agent inspects existing modules first, interviews you across 6 system & workload questions, generates a **Subsystem Activation Matrix (`Required / Deferred / N/A`)** and monthly budget model, and waits for your approval before coding vertical slices.
+
+---
+
+## Production Deployment
+
+### Switching SQLite → PostgreSQL + Redis
+No domain or controller changes are required. Set environment variables in production:
+
+```bash
+NODE_ENV=production
+JWT_SECRET=<64-char-random-hex-secret>
+APP_URL=https://your-domain.com
+CORS_ORIGIN=https://your-domain.com
+DATABASE_URL=postgres://user:pass@host:5432/dbname
+PG_SSL_REJECT_UNAUTHORIZED=true
+REDIS_URL=redis://default:pass@host:6379
+```
+
+### Docker (Multi-Stage Non-Root)
+```bash
+docker compose up --build -d
+```
+Includes a built-in container `HEALTHCHECK` probing `GET /api/v1/health/live` (plus deep DB readiness at `GET /api/v1/health/ready`).
+
+---
+
+## Documentation Index
+
+| Document | Purpose |
+| :--- | :--- |
+| **[Interactive `/docs`](https://architecture-topaz-gamma.vercel.app/docs)** | Unified 13-section bilingual (`FR` / `AR` RTL) reference with 6 interactive Archify 3.3 diagrams |
+| **[`ARCHITECTURE.md`](./ARCHITECTURE.md)** | Deep-dive layer blueprint, request lifecycle, and microservice extraction guide |
+| **[`AUDIT.md`](./AUDIT.md)** | Security & architectural audit remediation ledger (`C1–C6`, `H1–H8`, `M1–M6`) |
+| **[`CLAUDE_SAAS_MASTER_PROMPT.md`](./CLAUDE_SAAS_MASTER_PROMPT.md)** | General 4-gate Principal SaaS Architect Master Prompt (v2.0) for Claude Code |
+| **[`SAAS_KICKOFF.md`](./SAAS_KICKOFF.md)** & **[`SAAS_SCENARIO.md`](./SAAS_SCENARIO.md)** | End-to-end walkthrough of building a vertical SaaS product on this starter |
+| **[`BILLING.md`](./BILLING.md)** & **[`JOBS_MESSAGING.md`](./JOBS_MESSAGING.md)** | Stripe webhook state machine, dunning lifecycle, and Outbox/Queue patterns |
+
+---
+
+<div align="center">
+  <p>Architected by <strong>Yahia Naim</strong></p>
+  <p>
+    <a href="https://www.aihubtools.ma">AIHubTools</a> ·
+    <a href="https://dev.to/yahyanaim">Dev.to</a> ·
+    <a href="https://x.com/yahya_naim">X (Twitter)</a> ·
+    <a href="https://www.instagram.com/yahia_naiiiim/">Instagram</a> ·
+    <a href="https://www.facebook.com/yaaahya.naim/">Facebook</a>
+  </p>
+</div>
