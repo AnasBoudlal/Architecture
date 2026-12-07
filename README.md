@@ -1,4 +1,4 @@
-# Clean Architecture — Production SaaS Boilerplate
+# Clean Architecture
 
 Clean Architecture is a production-hardened, full-stack multi-tenant SaaS boilerplate built with React 19, TypeScript, Express, Vaso Liquid Glass UI, and strict Clean Architecture / DDD boundaries.
 

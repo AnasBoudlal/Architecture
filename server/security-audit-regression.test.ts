@@ -151,7 +151,7 @@ describe('Security Audit Regression Suite (C1–C6, H1, H4, M3)', () => {
   });
 
   it('H4: blocks mid-path traversal in LocalStorage', async () => {
-    const storage = new LocalStorage('/tmp/nexora-test-uploads');
+    const storage = new LocalStorage('/tmp/clean-arch-test-uploads');
     await expect(storage.put('nested/../../etc/passwd', Buffer.from('x'))).rejects.toThrow(/traversal/i);
     await expect(storage.delete('a/../../../tmp/evil')).rejects.toThrow(/traversal/i);
   });

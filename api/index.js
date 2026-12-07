@@ -4736,7 +4736,7 @@ var WebhookDispatcher = class {
     const bodyString = JSON.stringify(job.payload);
     const headers = {
       "Content-Type": "application/json",
-      "User-Agent": "Nexora-Webhooks/1.0",
+      "User-Agent": "CleanArchitecture-Webhooks/1.0",
       "X-Webhook-Event": job.eventType,
       "X-Webhook-Delivery": job.deliveryId,
       "X-Webhook-Timestamp": String(timestamp),
@@ -4804,7 +4804,7 @@ var WebhookDispatcher = class {
       timestamp: (/* @__PURE__ */ new Date()).toISOString(),
       endpointId: endpoint.id,
       orgId: endpoint.orgId,
-      message: "Test ping from Nexora webhook system"
+      message: "Test ping from Clean Architecture webhook system"
     };
     const delivery = WebhookDelivery.create(
       endpoint.id,
@@ -4818,7 +4818,7 @@ var WebhookDispatcher = class {
     );
     delivery.requestHeaders = {
       "Content-Type": "application/json",
-      "User-Agent": "Nexora-Webhooks/1.0",
+      "User-Agent": "CleanArchitecture-Webhooks/1.0",
       "X-Webhook-Event": "ping",
       "X-Webhook-Delivery": delivery.id,
       "X-Webhook-Timestamp": String(timestamp),

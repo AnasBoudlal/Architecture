@@ -59,7 +59,7 @@ export class WebhookDispatcher {
     const bodyString = JSON.stringify(job.payload);
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      'User-Agent': 'Nexora-Webhooks/1.0',
+      'User-Agent': 'CleanArchitecture-Webhooks/1.0',
       'X-Webhook-Event': job.eventType,
       'X-Webhook-Delivery': job.deliveryId,
       'X-Webhook-Timestamp': String(timestamp),
@@ -138,7 +138,7 @@ export class WebhookDispatcher {
       timestamp: new Date().toISOString(),
       endpointId: endpoint.id,
       orgId: endpoint.orgId,
-      message: 'Test ping from Nexora webhook system',
+      message: 'Test ping from Clean Architecture webhook system',
     };
 
     const delivery = WebhookDelivery.create(
@@ -155,7 +155,7 @@ export class WebhookDispatcher {
 
     delivery.requestHeaders = {
       'Content-Type': 'application/json',
-      'User-Agent': 'Nexora-Webhooks/1.0',
+      'User-Agent': 'CleanArchitecture-Webhooks/1.0',
       'X-Webhook-Event': 'ping',
       'X-Webhook-Delivery': delivery.id,
       'X-Webhook-Timestamp': String(timestamp),

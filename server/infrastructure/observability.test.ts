@@ -37,7 +37,7 @@ describe('Observability PII Redaction', () => {
   });
 
   it('masks emails in array elements', () => {
-    const arr = ['foo', 'admin@nexora.io', { email: 'bar@test.com' }];
+    const arr = ['foo', 'admin@clean-arch.io', { email: 'bar@test.com' }];
     const redacted = redactPII(arr);
     expect(redacted[0]).toBe('foo');
     expect(redacted[1]).toBe('***');

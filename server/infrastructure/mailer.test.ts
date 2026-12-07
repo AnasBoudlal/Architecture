@@ -22,7 +22,7 @@ describe('Mailer Port & Adapters', () => {
       const mailer = new LogMailer();
       await mailer.send({
         to: 'recipient@example.com',
-        subject: 'Welcome to Nexora',
+        subject: 'Welcome to Clean Architecture',
         text: 'Hello, your workspace is ready!',
       });
 
@@ -32,7 +32,7 @@ describe('Mailer Port & Adapters', () => {
 
       const content = fs.readFileSync(path.join(outboxDir, files[0]!), 'utf-8');
       expect(content).toContain('To: recipient@example.com');
-      expect(content).toContain('Subject: Welcome to Nexora');
+      expect(content).toContain('Subject: Welcome to Clean Architecture');
       expect(content).toContain('Hello, your workspace is ready!');
     });
   });
