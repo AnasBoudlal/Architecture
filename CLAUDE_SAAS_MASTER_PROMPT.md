@@ -126,7 +126,7 @@ Every line of code written in Slices 0–3 must obey these laws:
    - **`variant="bar"` & `variant="pill"`** *(powered by `vaso` optical SVG displacement lens, specular highlights & press ripple)*: Use for floating top/bottom navigation bars, action toolbars, filter pills, and primary floating triggers.
    - **`variant="panel"`, `variant="card"`, & `variant="frosted"`** *(compositor-safe optical glass with `--glass-sheen`, `--glass-border`, and `--glass-shadow`)*: Use for workspace hero panels, data cards, forms, modals, and empty states so large surfaces never flash on page refresh.
    - Pair with `.liquid-btn-primary` and `.liquid-glass-pill` utilities from `src/index.css`. Do **not** install competing component kits or revert to generic flat gray boxes.
-2. ** Restraint, Hierarchy & Product Focus**
+2. **Restraint, Hierarchy & Product Focus**
    - Never nest glass cards inside glass cards inside glass cards (`max 2` surface layers: page canvas -> glass panel/card -> clean inner rows/controls).
    - Replace boilerplate placeholder copy (`Clean Architecture Template`) on `/` with crisp, domain-authentic copy, clear primary CTA, and real product empty/loading/error states (`Loading`, `Empty with 1-click starter action`, `Validation Error`, `Retry preserving user input`, `Forbidden 403`).
    - Maintain full dark/light theme support (`next-themes`), accessible contrast, semantic landmarks (`<header>`, `<nav>`, `<main>`, `<section>`), keyboard focus management, lazy route splitting (`< 500 kB` chunks), and RTL readiness (`IBM Plex Sans Arabic` + `29LT Azahar Display`) whenever Arabic is enabled.
